@@ -2401,32 +2401,38 @@ function handleSortClick(event) {
 }
 
 function renderPromptTest() {
-  const test = state.promptTest;
+  var test = state.promptTest;
   if (!test) {
-    els.promptTestMeta.textContent = "点击“测试交易逻辑”后显示结果。";
-    els.promptTestOutput.textContent = "尚未执行测试。";
+    els.promptTestMeta.textContent = '点击测试交易逻辑后显示结果。';
+    els.promptTestOutput.textContent = '尚未执行测试。';
     return;
   }
   if (test.error) {
-    els.promptTestMeta.textContent = `最近测试失败 · ${test.testedAt ? fmtDateTime(test.testedAt) : "刚刚"}`;
-    els.promptTestOutput.textContent = `测试失败：${test.error}`;
+    els.promptTestMeta.textContent = '最近测试失败 - ' + (test.testedAt ? fmtDateTime(test.testedAt) : '刚刚');
+    els.promptTestOutput.textContent = '测试失败: ' + test.error;
     return;
   }
-  const providerText = providerLabel(test.provider);
-  const autoConfiguredText = test.provider?.autoConfiguredSaved
-    ? ` · 已自动保存协议 ${test.provider?.resolvedApiStyle || ""}`
-    : "";
-  els.promptTestMeta.textContent = `${modeName(test.mode)} · ${test.candidateCount || 0} 个候选 · ${providerText}${autoConfiguredText} · 仅测试，不发单`;
+  var providerText = providerLabel(test.provider);
+  var autoConfiguredText = test.provider && test.provider.autoConfiguredSaved
+    ? ' - 已自动保存协议 ' + (test.provider.resolvedApiStyle || '')
+    : '';
+  var perCandidate = test.perCandidate || [];
+  var entryCount = perCandidate.filter(function(c) { return c.decision === 'open'; }).length;
+  var holdCount = perCandidate.filter(function(c) { return c.decision === 'hold'; }).length;
+  var errorCount = perCandidate.filter(function(c) { return c.error; }).length;
+  els.promptTestMeta.textContent =
+    modeName(test.mode) + ' - ' + (test.candidateCount || 0) + ' candidates - ' + perCandidate.length + ' LLM calls - ' + entryCount + ' entry/' + holdCount + ' hold/' + errorCount + ' err - ' + providerText + autoConfiguredText + ' - preview only';
   els.promptTestOutput.textContent = JSON.stringify(
     {
       warnings: test.warnings || [],
       parsed: test.parsed || {},
-      rawText: test.rawText || "",
+      positionMgmtRawText: test.positionMgmtRawText || '',
+      perCandidate: perCandidate,
       provider: test.provider || {},
       account: {
-        equityUsd: test.account?.equityUsd,
-        grossExposureUsd: test.account?.grossExposureUsd,
-        openPositions: (test.account?.openPositions || []).length
+        equityUsd: test.account && test.account.equityUsd,
+        grossExposureUsd: test.account && test.account.grossExposureUsd,
+        openPositions: (test.account && test.account.openPositions || []).length
       }
     },
     null,

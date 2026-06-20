@@ -36,7 +36,17 @@ from .market import (
     read_latest_scan,
     refresh_candidate_pool,
 )
-from .utils import DATA_DIR, clamp, current_run_date, now_iso, num, one_line, read_json, safe_last, write_json
+from .utils import (
+    DATA_DIR,
+    clamp,
+    current_run_date,
+    now_iso,
+    num,
+    one_line,
+    read_json,
+    safe_last,
+    write_json,
+)
 
 
 STATE_PATH = DATA_DIR / "trading_agent_state.json"
@@ -138,9 +148,13 @@ def normalize_position(position: dict[str, Any]) -> dict[str, Any]:
     entry_price = num(position.get("entryPrice")) or 0
     notional = num(position.get("notionalUsd")) or quantity * entry_price
     return {
-        "id": str(position.get("id") or f"{symbol}-{int(__import__('time').time() * 1000)}"),
+        "id": str(
+            position.get("id") or f"{symbol}-{int(__import__('time').time() * 1000)}"
+        ),
         "symbol": symbol,
-        "baseAsset": str(position.get("baseAsset") or base_asset_for_symbol(symbol, exchange_id)),
+        "baseAsset": str(
+            position.get("baseAsset") or base_asset_for_symbol(symbol, exchange_id)
+        ),
         "side": side,
         "quantity": quantity,
         "initialQuantity": num(position.get("initialQuantity")) or quantity,
@@ -170,8 +184,12 @@ def normalize_trade(trade: dict[str, Any]) -> dict[str, Any]:
         "id": str(trade.get("id") or f"trade-{int(__import__('time').time() * 1000)}"),
         "positionId": trade.get("positionId"),
         "symbol": symbol,
-        "baseAsset": str(trade.get("baseAsset") or base_asset_for_symbol(symbol, exchange_id)),
-        "side": "short" if str(trade.get("side") or "long").lower() == "short" else "long",
+        "baseAsset": str(
+            trade.get("baseAsset") or base_asset_for_symbol(symbol, exchange_id)
+        ),
+        "side": "short"
+        if str(trade.get("side") or "long").lower() == "short"
+        else "long",
         "quantity": num(trade.get("quantity")) or 0,
         "entryPrice": num(trade.get("entryPrice")) or 0,
         "exitPrice": num(trade.get("exitPrice")) or 0,
@@ -188,10 +206,16 @@ def normalize_exchange_closed_trade(trade: dict[str, Any]) -> dict[str, Any]:
     symbol = str(trade.get("symbol") or "").upper()
     exchange_id = str(trade.get("source") or "binance").strip().lower() or "binance"
     return {
-        "id": str(trade.get("id") or f"exchange-close-{int(__import__('time').time() * 1000)}"),
+        "id": str(
+            trade.get("id") or f"exchange-close-{int(__import__('time').time() * 1000)}"
+        ),
         "symbol": symbol,
-        "baseAsset": str(trade.get("baseAsset") or base_asset_for_symbol(symbol, exchange_id)),
-        "side": "short" if str(trade.get("side") or "long").lower() == "short" else "long",
+        "baseAsset": str(
+            trade.get("baseAsset") or base_asset_for_symbol(symbol, exchange_id)
+        ),
+        "side": "short"
+        if str(trade.get("side") or "long").lower() == "short"
+        else "long",
         "quantity": num(trade.get("quantity")),
         "exitPrice": num(trade.get("exitPrice")),
         "notionalUsd": num(trade.get("notionalUsd")),
@@ -209,7 +233,9 @@ def normalize_order(order: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": str(order.get("id") or f"order-{int(__import__('time').time() * 1000)}"),
         "symbol": symbol,
-        "baseAsset": str(order.get("baseAsset") or base_asset_for_symbol(symbol, exchange_id)),
+        "baseAsset": str(
+            order.get("baseAsset") or base_asset_for_symbol(symbol, exchange_id)
+        ),
         "side": str(order.get("side") or "").upper(),
         "positionSide": str(order.get("positionSide") or "").upper(),
         "type": str(order.get("type") or "").upper(),
@@ -244,9 +270,13 @@ def normalize_execution_event(event: dict[str, Any]) -> dict[str, Any]:
         "symbol": str(event.get("symbol") or "").upper(),
         "side": str(event.get("side") or "").strip().lower(),
         "success": event.get("success") is not False,
-        "requested": _json_safe(event.get("requested") if isinstance(event.get("requested"), dict) else {}),
+        "requested": _json_safe(
+            event.get("requested") if isinstance(event.get("requested"), dict) else {}
+        ),
         "exchangeResult": _json_safe(event.get("exchangeResult")),
-        "error": str(event.get("error")).strip() if event.get("error") is not None else None,
+        "error": str(event.get("error")).strip()
+        if event.get("error") is not None
+        else None,
     }
 
 
@@ -286,7 +316,9 @@ def append_execution_event(
     return event
 
 
-def _order_matches_position_side(order: dict[str, Any], position: dict[str, Any]) -> bool:
+def _order_matches_position_side(
+    order: dict[str, Any], position: dict[str, Any]
+) -> bool:
     side = str(position.get("side") or "").strip().lower()
     order_side = str(order.get("side") or "").strip().upper()
     position_side = str(order.get("positionSide") or "").strip().upper()
@@ -297,18 +329,26 @@ def _order_matches_position_side(order: dict[str, Any], position: dict[str, Any]
     return False
 
 
-def _infer_exchange_protection_from_orders(position: dict[str, Any], orders: list[dict[str, Any]]) -> dict[str, Any]:
+def _infer_exchange_protection_from_orders(
+    position: dict[str, Any], orders: list[dict[str, Any]]
+) -> dict[str, Any]:
     symbol = str(position.get("symbol") or "").upper()
     side = str(position.get("side") or "").strip().lower()
     quantity = num(position.get("quantity")) or 0
-    reference_price = num(position.get("lastMarkPrice")) or num(position.get("markPrice")) or num(position.get("entryPrice"))
+    reference_price = (
+        num(position.get("lastMarkPrice"))
+        or num(position.get("markPrice"))
+        or num(position.get("entryPrice"))
+    )
     if not symbol or side not in {"long", "short"} or reference_price is None:
         return {}
     stop_candidates: list[float] = []
     take_profit_candidates: list[tuple[float, float | None]] = []
     for raw_order in orders:
         order = normalize_order(raw_order)
-        if order.get("symbol") != symbol or not _order_matches_position_side(order, position):
+        if order.get("symbol") != symbol or not _order_matches_position_side(
+            order, position
+        ):
             continue
         if not _is_protection_order(order):
             continue
@@ -319,15 +359,21 @@ def _infer_exchange_protection_from_orders(position: dict[str, Any], orders: lis
             if trigger_price <= reference_price:
                 stop_candidates.append(trigger_price)
             else:
-                take_profit_candidates.append((trigger_price, num(order.get("quantity"))))
+                take_profit_candidates.append(
+                    (trigger_price, num(order.get("quantity")))
+                )
         else:
             if trigger_price >= reference_price:
                 stop_candidates.append(trigger_price)
             else:
-                take_profit_candidates.append((trigger_price, num(order.get("quantity"))))
+                take_profit_candidates.append(
+                    (trigger_price, num(order.get("quantity")))
+                )
     result: dict[str, Any] = {}
     if stop_candidates:
-        result["stopLoss"] = max(stop_candidates) if side == "long" else min(stop_candidates)
+        result["stopLoss"] = (
+            max(stop_candidates) if side == "long" else min(stop_candidates)
+        )
     if take_profit_candidates:
         price, order_quantity = (
             min(take_profit_candidates, key=lambda item: item[0])
@@ -336,7 +382,9 @@ def _infer_exchange_protection_from_orders(position: dict[str, Any], orders: lis
         )
         result["takeProfit"] = price
         if order_quantity is not None and quantity > 0:
-            result["takeProfitFraction"] = max(0.05, min(1.0, order_quantity / quantity))
+            result["takeProfitFraction"] = max(
+                0.05, min(1.0, order_quantity / quantity)
+            )
     return result
 
 
@@ -363,7 +411,9 @@ def _cleanup_orphan_live_protection_orders(
     if not settings.get("liveExecution", {}).get("useExchangeProtectionOrders", True):
         return snapshot, []
 
-    open_positions = [normalize_position(item) for item in snapshot.get("openPositions", [])]
+    open_positions = [
+        normalize_position(item) for item in snapshot.get("openPositions", [])
+    ]
     open_orders = [normalize_order(item) for item in snapshot.get("openOrders", [])]
     position_symbols = {item["symbol"] for item in open_positions}
     orders_by_symbol: dict[str, list[dict[str, Any]]] = {}
@@ -376,7 +426,9 @@ def _cleanup_orphan_live_protection_orders(
     orphan_symbols = [
         symbol
         for symbol, orders in orders_by_symbol.items()
-        if symbol not in position_symbols and orders and all(_is_protection_order(order) for order in orders)
+        if symbol not in position_symbols
+        and orders
+        and all(_is_protection_order(order) for order in orders)
     ]
     if not orphan_symbols:
         return snapshot, []
@@ -385,7 +437,9 @@ def _cleanup_orphan_live_protection_orders(
     for symbol in orphan_symbols:
         cancel_all_open_orders(live_config, symbol)
         warnings.append(f"Canceled orphaned exchange protection orders for {symbol}.")
-    refreshed = fetch_account_snapshot(live_config, session_started_at=snapshot.get("sessionStartedAt"))
+    refreshed = fetch_account_snapshot(
+        live_config, session_started_at=snapshot.get("sessionStartedAt")
+    )
     return refreshed, warnings
 
 
@@ -414,7 +468,9 @@ def derive_session_started_at(book: dict[str, Any]) -> str | None:
     parsed: list[tuple[float, str]] = []
     for value in candidates:
         try:
-            dt = __import__("datetime").datetime.fromisoformat(value.replace("Z", "+00:00"))
+            dt = __import__("datetime").datetime.fromisoformat(
+                value.replace("Z", "+00:00")
+            )
         except Exception:
             continue
         parsed.append((dt.timestamp(), value))
@@ -426,25 +482,47 @@ def derive_session_started_at(book: dict[str, Any]) -> str | None:
 
 def normalize_decision(decision: dict[str, Any]) -> dict[str, Any]:
     return {
-        "id": str(decision.get("id") or f"decision-{int(__import__('time').time() * 1000)}"),
+        "id": str(
+            decision.get("id") or f"decision-{int(__import__('time').time() * 1000)}"
+        ),
         "startedAt": decision.get("startedAt") or now_iso(),
         "finishedAt": decision.get("finishedAt") or now_iso(),
         "runnerReason": decision.get("runnerReason") or "manual",
         "mode": clean_mode(decision.get("mode")),
         "prompt": str(decision.get("prompt") or ""),
         "promptSummary": str(decision.get("promptSummary") or ""),
-        "output": decision.get("output") if isinstance(decision.get("output"), dict) else {},
-        "rawModelResponse": decision.get("rawModelResponse") if isinstance(decision.get("rawModelResponse"), dict) else {},
-        "actions": decision.get("actions") if isinstance(decision.get("actions"), list) else [],
-        "executionEvents": [normalize_execution_event(item) for item in decision.get("executionEvents", []) if isinstance(item, dict)],
-        "warnings": decision.get("warnings") if isinstance(decision.get("warnings"), list) else [],
-        "candidateUniverse": decision.get("candidateUniverse") if isinstance(decision.get("candidateUniverse"), list) else [],
-        "accountBefore": decision.get("accountBefore") if isinstance(decision.get("accountBefore"), dict) else {},
-        "accountAfter": decision.get("accountAfter") if isinstance(decision.get("accountAfter"), dict) else {},
+        "output": decision.get("output")
+        if isinstance(decision.get("output"), dict)
+        else {},
+        "rawModelResponse": decision.get("rawModelResponse")
+        if isinstance(decision.get("rawModelResponse"), dict)
+        else {},
+        "actions": decision.get("actions")
+        if isinstance(decision.get("actions"), list)
+        else [],
+        "executionEvents": [
+            normalize_execution_event(item)
+            for item in decision.get("executionEvents", [])
+            if isinstance(item, dict)
+        ],
+        "warnings": decision.get("warnings")
+        if isinstance(decision.get("warnings"), list)
+        else [],
+        "candidateUniverse": decision.get("candidateUniverse")
+        if isinstance(decision.get("candidateUniverse"), list)
+        else [],
+        "accountBefore": decision.get("accountBefore")
+        if isinstance(decision.get("accountBefore"), dict)
+        else {},
+        "accountAfter": decision.get("accountAfter")
+        if isinstance(decision.get("accountAfter"), dict)
+        else {},
     }
 
 
-def read_trading_state(settings: dict[str, Any] | None = None, instance_id: str | None = None) -> dict[str, Any]:
+def read_trading_state(
+    settings: dict[str, Any] | None = None, instance_id: str | None = None
+) -> dict[str, Any]:
     settings = settings or read_trading_settings(instance_id)
     saved = read_json(_state_path(instance_id), {})
     state = default_state(settings)
@@ -454,46 +532,84 @@ def read_trading_state(settings: dict[str, Any] | None = None, instance_id: str 
         normalized = {
             **empty_trading_account(settings["initialCapitalUsd"], source),
             **seed,
-            "initialCapitalUsd": num(seed.get("initialCapitalUsd")) or settings["initialCapitalUsd"],
+            "initialCapitalUsd": num(seed.get("initialCapitalUsd"))
+            or settings["initialCapitalUsd"],
             "accountSource": seed.get("accountSource") or source,
-            "highWatermarkEquity": num(seed.get("highWatermarkEquity")) or settings["initialCapitalUsd"],
+            "highWatermarkEquity": num(seed.get("highWatermarkEquity"))
+            or settings["initialCapitalUsd"],
             "exchangeWalletBalanceUsd": num(seed.get("exchangeWalletBalanceUsd")),
             "exchangeEquityUsd": num(seed.get("exchangeEquityUsd")),
             "exchangeAvailableBalanceUsd": num(seed.get("exchangeAvailableBalanceUsd")),
             "exchangeUnrealizedPnlUsd": num(seed.get("exchangeUnrealizedPnlUsd")),
             "exchangeNetCashflowUsd": num(seed.get("exchangeNetCashflowUsd")),
-            "exchangeIncomeRealizedPnlUsd": num(seed.get("exchangeIncomeRealizedPnlUsd")),
+            "exchangeIncomeRealizedPnlUsd": num(
+                seed.get("exchangeIncomeRealizedPnlUsd")
+            ),
             "exchangeFundingFeeUsd": num(seed.get("exchangeFundingFeeUsd")),
             "exchangeCommissionUsd": num(seed.get("exchangeCommissionUsd")),
             "exchangeOtherIncomeUsd": num(seed.get("exchangeOtherIncomeUsd")),
             "exchangeAccountingUpdatedAt": seed.get("exchangeAccountingUpdatedAt"),
             "exchangeAccountingNote": seed.get("exchangeAccountingNote"),
-            "openPositions": [normalize_position(item) for item in seed.get("openPositions", [])],
-            "openOrders": [normalize_order(item) for item in seed.get("openOrders", [])],
-            "exchangeClosedTrades": [normalize_exchange_closed_trade(item) for item in seed.get("exchangeClosedTrades", [])],
-            "executionEvents": [normalize_execution_event(item) for item in seed.get("executionEvents", []) if isinstance(item, dict)],
-            "closedTrades": [normalize_trade(item) for item in seed.get("closedTrades", [])],
-            "decisions": [normalize_decision(item) for item in seed.get("decisions", [])],
+            "openPositions": [
+                normalize_position(item) for item in seed.get("openPositions", [])
+            ],
+            "openOrders": [
+                normalize_order(item) for item in seed.get("openOrders", [])
+            ],
+            "exchangeClosedTrades": [
+                normalize_exchange_closed_trade(item)
+                for item in seed.get("exchangeClosedTrades", [])
+            ],
+            "executionEvents": [
+                normalize_execution_event(item)
+                for item in seed.get("executionEvents", [])
+                if isinstance(item, dict)
+            ],
+            "closedTrades": [
+                normalize_trade(item) for item in seed.get("closedTrades", [])
+            ],
+            "decisions": [
+                normalize_decision(item) for item in seed.get("decisions", [])
+            ],
         }
         state[key] = normalized
     adaptive = saved.get("adaptive") if isinstance(saved.get("adaptive"), dict) else {}
     state["adaptive"] = {
         "updatedAt": adaptive.get("updatedAt"),
-        "notes": adaptive.get("notes") if isinstance(adaptive.get("notes"), list) else state["adaptive"]["notes"],
+        "notes": adaptive.get("notes")
+        if isinstance(adaptive.get("notes"), list)
+        else state["adaptive"]["notes"],
     }
     state["updatedAt"] = saved.get("updatedAt") or state["updatedAt"]
     return state
 
 
-def write_trading_state(state: dict[str, Any], instance_id: str | None = None) -> dict[str, Any]:
+def write_trading_state(
+    state: dict[str, Any], instance_id: str | None = None
+) -> dict[str, Any]:
     payload = deepcopy(state)
     for key in ("paper", "live"):
-        payload[key]["openPositions"] = [normalize_position(item) for item in payload[key].get("openPositions", [])]
-        payload[key]["openOrders"] = [normalize_order(item) for item in payload[key].get("openOrders", [])][-80:]
-        payload[key]["exchangeClosedTrades"] = [normalize_exchange_closed_trade(item) for item in payload[key].get("exchangeClosedTrades", [])][-400:]
-        payload[key]["executionEvents"] = [normalize_execution_event(item) for item in payload[key].get("executionEvents", []) if isinstance(item, dict)][-1000:]
-        payload[key]["closedTrades"] = [normalize_trade(item) for item in payload[key].get("closedTrades", [])][-400:]
-        payload[key]["decisions"] = [normalize_decision(item) for item in payload[key].get("decisions", [])][-40:]
+        payload[key]["openPositions"] = [
+            normalize_position(item) for item in payload[key].get("openPositions", [])
+        ]
+        payload[key]["openOrders"] = [
+            normalize_order(item) for item in payload[key].get("openOrders", [])
+        ][-80:]
+        payload[key]["exchangeClosedTrades"] = [
+            normalize_exchange_closed_trade(item)
+            for item in payload[key].get("exchangeClosedTrades", [])
+        ][-400:]
+        payload[key]["executionEvents"] = [
+            normalize_execution_event(item)
+            for item in payload[key].get("executionEvents", [])
+            if isinstance(item, dict)
+        ][-1000:]
+        payload[key]["closedTrades"] = [
+            normalize_trade(item) for item in payload[key].get("closedTrades", [])
+        ][-400:]
+        payload[key]["decisions"] = [
+            normalize_decision(item) for item in payload[key].get("decisions", [])
+        ][-40:]
     payload["updatedAt"] = now_iso()
     write_json(_state_path(instance_id), payload)
     return payload
@@ -516,9 +632,13 @@ def position_pnl(position: dict[str, Any], mark_price: float | None) -> float | 
 
 
 def enrich_position(position: dict[str, Any]) -> dict[str, Any]:
-    mark_price = num(position.get("lastMarkPrice")) or num(position.get("entryPrice")) or 0
+    mark_price = (
+        num(position.get("lastMarkPrice")) or num(position.get("entryPrice")) or 0
+    )
     unrealized_pnl = position_pnl(position, mark_price) or 0
-    notional_usd = num(position.get("notionalUsd")) or (mark_price * (num(position.get("quantity")) or 0))
+    notional_usd = num(position.get("notionalUsd")) or (
+        mark_price * (num(position.get("quantity")) or 0)
+    )
     pnl_pct = (unrealized_pnl / notional_usd) * 100 if notional_usd else None
     enriched = dict(position)
     enriched["markPrice"] = mark_price
@@ -538,32 +658,62 @@ def summarize_account(book: dict[str, Any], settings: dict[str, Any]) -> dict[st
             }
             for position in open_positions
         ]
-    exchange_closed_trades = [normalize_exchange_closed_trade(item) for item in book.get("exchangeClosedTrades", [])]
-    local_estimated_realized_pnl = sum(num(item.get("realizedPnl")) or 0 for item in book.get("closedTrades", []))
+    exchange_closed_trades = [
+        normalize_exchange_closed_trade(item)
+        for item in book.get("exchangeClosedTrades", [])
+    ]
+    local_estimated_realized_pnl = sum(
+        num(item.get("realizedPnl")) or 0 for item in book.get("closedTrades", [])
+    )
     unrealized_pnl = sum(num(item.get("unrealizedPnl")) or 0 for item in open_positions)
-    initial_capital = num(book.get("initialCapitalUsd")) or settings["initialCapitalUsd"]
+    initial_capital = (
+        num(book.get("initialCapitalUsd")) or settings["initialCapitalUsd"]
+    )
     account_source = book.get("accountSource") or "paper"
-    equity_usd = (num(book.get("exchangeEquityUsd")) if account_source == "exchange" else None)
+    equity_usd = (
+        num(book.get("exchangeEquityUsd")) if account_source == "exchange" else None
+    )
     if equity_usd is None:
         equity_usd = initial_capital + local_estimated_realized_pnl + unrealized_pnl
     has_local_history = bool(book.get("decisions") or book.get("closedTrades"))
-    if account_source == "exchange" and not has_local_history and equity_usd is not None:
+    if (
+        account_source == "exchange"
+        and not has_local_history
+        and equity_usd is not None
+    ):
         initial_capital = equity_usd
     exchange_wallet_balance = num(book.get("exchangeWalletBalanceUsd"))
     exchange_unrealized_pnl = num(book.get("exchangeUnrealizedPnlUsd"))
     exchange_net_cashflow_usd = num(book.get("exchangeNetCashflowUsd"))
     exchange_realized_pnl_usd = None
     if account_source == "exchange":
-        exchange_realized_pnl_usd = sum(num(item.get("realizedPnl")) or 0 for item in exchange_closed_trades)
-    realized_pnl_usd = exchange_realized_pnl_usd if account_source == "exchange" and exchange_realized_pnl_usd is not None else local_estimated_realized_pnl
-    gross_exposure = sum(abs((num(item.get("markPrice")) or 0) * (num(item.get("quantity")) or 0)) for item in open_positions)
+        exchange_realized_pnl_usd = sum(
+            num(item.get("realizedPnl")) or 0 for item in exchange_closed_trades
+        )
+    realized_pnl_usd = (
+        exchange_realized_pnl_usd
+        if account_source == "exchange" and exchange_realized_pnl_usd is not None
+        else local_estimated_realized_pnl
+    )
+    gross_exposure = sum(
+        abs((num(item.get("markPrice")) or 0) * (num(item.get("quantity")) or 0))
+        for item in open_positions
+    )
     max_gross_exposure = equity_usd * (settings["maxGrossExposurePct"] / 100)
     available_exposure = max(0.0, max_gross_exposure - gross_exposure)
-    if account_source == "exchange" and not has_local_history and equity_usd is not None:
+    if (
+        account_source == "exchange"
+        and not has_local_history
+        and equity_usd is not None
+    ):
         high_watermark = equity_usd
     else:
-        high_watermark = max(num(book.get("highWatermarkEquity")) or initial_capital, equity_usd)
-    drawdown_pct = ((high_watermark - equity_usd) / high_watermark) * 100 if high_watermark else 0
+        high_watermark = max(
+            num(book.get("highWatermarkEquity")) or initial_capital, equity_usd
+        )
+    drawdown_pct = (
+        ((high_watermark - equity_usd) / high_watermark) * 100 if high_watermark else 0
+    )
     return {
         "baselineCapitalUsd": initial_capital,
         "initialCapitalUsd": initial_capital,
@@ -598,7 +748,9 @@ def summarize_account(book: dict[str, Any], settings: dict[str, Any]) -> dict[st
     }
 
 
-def action_label(action_type: str, symbol: str | None = None, side: str | None = None) -> str:
+def action_label(
+    action_type: str, symbol: str | None = None, side: str | None = None
+) -> str:
     symbol = symbol or "MARKET"
     if action_type == "open":
         return f"{(side or '').upper()} {symbol}".strip()
@@ -632,7 +784,13 @@ def serialize_candidate_for_prompt(candidate: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def close_position(book: dict[str, Any], position: dict[str, Any], exit_price: float, decision_id: str, reason: str) -> tuple[dict[str, Any], dict[str, Any]]:
+def close_position(
+    book: dict[str, Any],
+    position: dict[str, Any],
+    exit_price: float,
+    decision_id: str,
+    reason: str,
+) -> tuple[dict[str, Any], dict[str, Any]]:
     trade = normalize_trade(
         {
             "id": f"{position['id']}-close-{int(__import__('time').time() * 1000)}",
@@ -651,7 +809,9 @@ def close_position(book: dict[str, Any], position: dict[str, Any], exit_price: f
             "decisionId": decision_id,
         }
     )
-    book["openPositions"] = [item for item in book.get("openPositions", []) if item["id"] != position["id"]]
+    book["openPositions"] = [
+        item for item in book.get("openPositions", []) if item["id"] != position["id"]
+    ]
     book.setdefault("closedTrades", []).append(trade)
     action = {
         "type": "close",
@@ -664,7 +824,14 @@ def close_position(book: dict[str, Any], position: dict[str, Any], exit_price: f
     return book, action
 
 
-def reduce_position(book: dict[str, Any], position: dict[str, Any], exit_price: float, reduce_fraction: float, decision_id: str, reason: str) -> tuple[dict[str, Any], dict[str, Any] | None]:
+def reduce_position(
+    book: dict[str, Any],
+    position: dict[str, Any],
+    exit_price: float,
+    reduce_fraction: float,
+    decision_id: str,
+    reason: str,
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
     total_qty = num(position.get("quantity")) or 0
     fraction = clamp(reduce_fraction, 0.05, 0.95)
     close_qty = total_qty * fraction
@@ -696,7 +863,9 @@ def reduce_position(book: dict[str, Any], position: dict[str, Any], exit_price: 
             continue
         updated = dict(current)
         updated["quantity"] = remaining_qty
-        updated["notionalUsd"] = (num(current.get("notionalUsd")) or 0) * (remaining_qty / total_qty)
+        updated["notionalUsd"] = (num(current.get("notionalUsd")) or 0) * (
+            remaining_qty / total_qty
+        )
         updated["updatedAt"] = now_iso()
         book["openPositions"][index] = normalize_position(updated)
         break
@@ -828,6 +997,298 @@ def build_prompt(
     return "\n".join(sections)
 
 
+def build_position_management_prompt(
+    *,
+    settings: dict[str, Any],
+    prompt_settings: dict[str, Any],
+    provider: dict[str, Any],
+    account_summary: dict[str, Any],
+    open_positions: list[dict[str, Any]],
+    open_orders: list[dict[str, Any]],
+    historical_lessons: list[dict[str, Any]] | None = None,
+) -> str:
+    response_contract = {
+        "summary": "short plain-language summary",
+        "position_actions": [
+            {
+                "symbol": "POSITION_SYMBOL",
+                "decision": "hold | close | reduce | update",
+                "reason": "short reason",
+                "reduceFraction": 0.25,
+                "stopLoss": 0.0,
+                "takeProfit": 0.0,
+                "takeProfitFraction": 0.25,
+            }
+        ],
+    }
+    context = {
+        "timestamp": now_iso(),
+        "mode": settings["mode"],
+        "provider": {
+            "preset": provider["preset"],
+            "apiStyle": provider["apiStyle"],
+            "model": provider["model"],
+        },
+        "hardRiskLimits": {
+            "maxOpenPositions": settings["maxOpenPositions"],
+            "maxPositionNotionalUsd": settings["maxPositionNotionalUsd"],
+            "maxGrossExposurePct": settings["maxGrossExposurePct"],
+            "maxAccountDrawdownPct": settings["maxAccountDrawdownPct"],
+            "riskPerTradePct": settings["riskPerTradePct"],
+            "allowShorts": settings["allowShorts"],
+        },
+        "account": account_summary,
+        "openPositions": open_positions,
+        "openOrders": open_orders,
+    }
+    rules = [
+        "Manage every existing position. Every open position must appear in position_actions.",
+        "Respect existing exchange open orders and avoid duplicating protection logic that is already active.",
+        "Respect the hard risk limits from the system context.",
+        "Return strict JSON only. No markdown, no prose outside the JSON object.",
+    ]
+    if historical_lessons:
+        rules.append(
+            "Historical scene lessons are advisory memory only. Use them to adjust judgment, never to override hard risk limits."
+        )
+    sections = [
+        "# Editable Trading Logic JSON",
+        json.dumps(prompt_settings["decision_logic"], ensure_ascii=False, indent=2),
+        "",
+        "# System Rules",
+        *[f"- {rule}" for rule in rules],
+        "",
+        "# Required JSON Contract",
+        json.dumps(response_contract, ensure_ascii=False, indent=2),
+        "",
+    ]
+    if historical_lessons:
+        sections.extend(
+            [
+                "# Historical Scene Lessons (Self-Learning Enabled)",
+                json.dumps(historical_lessons, ensure_ascii=False, indent=2),
+                "",
+            ]
+        )
+    sections.extend(
+        [
+            "# Current Trading Context",
+            json.dumps(context, ensure_ascii=False, indent=2),
+        ]
+    )
+    return "\n".join(sections)
+
+
+def build_single_candidate_prompt(
+    *,
+    settings: dict[str, Any],
+    prompt_settings: dict[str, Any],
+    provider: dict[str, Any],
+    market_backdrop: dict[str, Any],
+    account_summary: dict[str, Any],
+    open_positions: list[dict[str, Any]],
+    candidate: dict[str, Any],
+    historical_lessons: list[dict[str, Any]] | None = None,
+) -> str:
+    response_contract = {
+        "entry_action": {
+            "symbol": "CANDIDATE_SYMBOL",
+            "action": "open | hold",
+            "side": "long | short",
+            "confidence": 72,
+            "reason": "short reason — why enter or why hold",
+            "stopLoss": 0.0,
+            "takeProfit": 0.0,
+            "takeProfitFraction": 0.25,
+        }
+    }
+    context = {
+        "timestamp": now_iso(),
+        "mode": settings["mode"],
+        "provider": {
+            "preset": provider["preset"],
+            "apiStyle": provider["apiStyle"],
+            "model": provider["model"],
+        },
+        "hardRiskLimits": {
+            "maxNewPositionsPerCycle": settings["maxNewPositionsPerCycle"],
+            "maxOpenPositions": settings["maxOpenPositions"],
+            "maxPositionNotionalUsd": settings["maxPositionNotionalUsd"],
+            "maxGrossExposurePct": settings["maxGrossExposurePct"],
+            "maxAccountDrawdownPct": settings["maxAccountDrawdownPct"],
+            "riskPerTradePct": settings["riskPerTradePct"],
+            "minConfidence": settings["minConfidence"],
+            "allowShorts": settings["allowShorts"],
+        },
+        "account": account_summary,
+        "openPositions": open_positions,
+        "candidate": serialize_candidate_for_prompt(candidate),
+    }
+    if market_backdrop:
+        context["marketBackdrop"] = market_backdrop
+    rules = [
+        f"Analyze this single candidate: {candidate.get('symbol', '')}. Decide whether to enter or hold.",
+        "Consider existing openPositions — do not enter if already holding or if correlation risk is too high.",
+        "Respect the hard risk limits from the system context.",
+        "If there is no clear edge, return entry_action with action=hold.",
+        "Use takeProfitFraction below 1.0 when a take-profit should only close part of the position and leave a runner.",
+        "Return strict JSON only. No markdown, no prose outside the JSON object.",
+    ]
+    if historical_lessons:
+        rules.append(
+            "Historical scene lessons are advisory memory only. Use them to adjust judgment, never to override hard risk limits."
+        )
+    sections = [
+        "# Editable Trading Logic JSON",
+        json.dumps(prompt_settings["decision_logic"], ensure_ascii=False, indent=2),
+        "",
+        "# System Rules",
+        *[f"- {rule}" for rule in rules],
+        "",
+        "# Required JSON Contract",
+        json.dumps(response_contract, ensure_ascii=False, indent=2),
+        "",
+    ]
+    if historical_lessons:
+        sections.extend(
+            [
+                "# Historical Scene Lessons (Self-Learning Enabled)",
+                json.dumps(historical_lessons, ensure_ascii=False, indent=2),
+                "",
+            ]
+        )
+    sections.extend(
+        [
+            "# Current Trading Context",
+            json.dumps(context, ensure_ascii=False, indent=2),
+        ]
+    )
+    return "\n".join(sections)
+
+
+def _parse_single_entry_decision(parsed: dict[str, Any]) -> dict[str, Any] | None:
+    entry = parsed.get("entry_action") if isinstance(parsed, dict) else None
+    if not isinstance(entry, dict):
+        return None
+    symbol = str(entry.get("symbol") or "").upper()
+    if not symbol:
+        return None
+    action = str(entry.get("action") or "").strip().lower()
+    if action == "hold":
+        return None
+    if action != "open":
+        return None
+    side = str(entry.get("side") or "").strip().lower()
+    if side not in {"long", "short"}:
+        return None
+    confidence = clamp(entry.get("confidence"), 1, 100)
+    take_profit_fraction = num(entry.get("takeProfitFraction"))
+    if take_profit_fraction is not None:
+        take_profit_fraction = max(0.05, min(1.0, take_profit_fraction))
+    else:
+        take_profit_fraction = 1.0
+    return {
+        "symbol": symbol,
+        "action": "open",
+        "side": side,
+        "confidence": confidence,
+        "reason": str(entry.get("reason") or ""),
+        "stopLoss": num(entry.get("stopLoss")),
+        "takeProfit": num(entry.get("takeProfit")),
+        "takeProfitFraction": take_profit_fraction,
+    }
+
+
+def _analyze_candidates_in_parallel(
+    candidates: list[dict[str, Any]],
+    *,
+    settings: dict[str, Any],
+    prompt_settings: dict[str, Any],
+    provider: dict[str, Any],
+    market_backdrop: dict[str, Any],
+    account_summary: dict[str, Any],
+    open_positions: list[dict[str, Any]],
+    historical_lessons: list[dict[str, Any]] | None = None,
+    network_settings: dict[str, Any] | None = None,
+    max_workers: int = 4,
+) -> tuple[list[dict[str, Any]], list[str], dict[str, Any], list[dict[str, Any]]]:
+    entry_actions: list[dict[str, Any]] = []
+    warnings: list[str] = []
+    last_provider_result: dict[str, Any] = {}
+    per_candidate_details: list[dict[str, Any]] = []
+    if not candidates:
+        return entry_actions, warnings, last_provider_result, per_candidate_details
+
+    def _analyze_one(
+        candidate: dict[str, Any],
+    ) -> tuple[dict[str, Any] | None, list[str], dict[str, Any], dict[str, Any]]:
+        prompt = build_single_candidate_prompt(
+            settings=settings,
+            prompt_settings=prompt_settings,
+            provider=provider,
+            market_backdrop=market_backdrop,
+            account_summary=account_summary,
+            open_positions=open_positions,
+            candidate=candidate,
+            historical_lessons=historical_lessons,
+        )
+        symbol = candidate.get("symbol", "?")
+        detail = {
+            "symbol": symbol,
+            "promptLen": len(prompt),
+        }
+        try:
+            result = generate_trading_decision(prompt, provider, network_settings)
+            entry = _parse_single_entry_decision(result["parsed"])
+            detail["rawText"] = result.get("rawText", "")
+            detail["decision"] = "open" if entry else "hold"
+            if entry:
+                detail["side"] = entry["side"]
+                detail["confidence"] = entry["confidence"]
+                detail["reason"] = entry["reason"]
+            return entry, [], result["provider"], detail
+        except Exception as error:
+            # Retry once on parse / transient failures
+            try:
+                result = generate_trading_decision(prompt, provider, network_settings)
+                entry = _parse_single_entry_decision(result["parsed"])
+                detail["rawText"] = result.get("rawText", "")
+                detail["retried"] = True
+                detail["decision"] = "open" if entry else "hold"
+                if entry:
+                    detail["side"] = entry["side"]
+                    detail["confidence"] = entry["confidence"]
+                    detail["reason"] = entry["reason"]
+                return entry, [], result["provider"], detail
+            except Exception as retry_error:
+                detail["error"] = str(retry_error)
+                detail["rawText"] = getattr(retry_error, "raw_text", "")
+                detail["retried"] = True
+                return None, [f"{symbol}: {retry_error}"], {}, detail
+
+    with ThreadPoolExecutor(
+        max_workers=min(max_workers, max(1, len(candidates)))
+    ) as executor:
+        futures = {
+            executor.submit(_analyze_one, candidate): candidate["symbol"]
+            for candidate in candidates
+        }
+        for future in as_completed(futures):
+            symbol = futures[future]
+            try:
+                entry, item_warnings, provider_result, detail = future.result()
+                warnings.extend(item_warnings)
+                per_candidate_details.append(detail)
+                if provider_result:
+                    last_provider_result = provider_result
+                if entry is not None:
+                    entry_actions.append(entry)
+            except Exception as error:
+                warnings.append(f"{symbol}: {error}")
+                per_candidate_details.append({"symbol": symbol, "error": str(error)})
+    return entry_actions, warnings, last_provider_result, per_candidate_details
+
+
 def default_model_decision(open_positions: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "summary": "Fallback decision because model output was unavailable.",
@@ -852,9 +1313,19 @@ def normalize_model_decision(
 ) -> dict[str, Any]:
     if not isinstance(parsed, dict):
         raise ValueError("Model response must be a JSON object.")
-    position_actions_raw = parsed.get("position_actions") if isinstance(parsed.get("position_actions"), list) else []
-    entry_actions_raw = parsed.get("entry_actions") if isinstance(parsed.get("entry_actions"), list) else []
-    watchlist_raw = parsed.get("watchlist") if isinstance(parsed.get("watchlist"), list) else []
+    position_actions_raw = (
+        parsed.get("position_actions")
+        if isinstance(parsed.get("position_actions"), list)
+        else []
+    )
+    entry_actions_raw = (
+        parsed.get("entry_actions")
+        if isinstance(parsed.get("entry_actions"), list)
+        else []
+    )
+    watchlist_raw = (
+        parsed.get("watchlist") if isinstance(parsed.get("watchlist"), list) else []
+    )
     positions_by_symbol = {item["symbol"]: item for item in open_positions}
     normalized_positions: list[dict[str, Any]] = []
     seen_symbols: set[str] = set()
@@ -909,7 +1380,9 @@ def normalize_model_decision(
         action = str(item.get("action") or "open").strip().lower()
         if action != "open":
             continue
-        side = str(item.get("side") or candidate.get("defaultSide") or "").strip().lower()
+        side = (
+            str(item.get("side") or candidate.get("defaultSide") or "").strip().lower()
+        )
         if side not in {"long", "short"}:
             continue
         normalized_entries.append(
@@ -917,11 +1390,17 @@ def normalize_model_decision(
                 "symbol": symbol,
                 "action": "open",
                 "side": side,
-                "confidence": clamp(item.get("confidence") or candidate.get("confidenceScore"), 1, 100),
+                "confidence": clamp(
+                    item.get("confidence") or candidate.get("confidenceScore"), 1, 100
+                ),
                 "reason": str(item.get("reason") or candidate.get("topStrategy") or ""),
-                "stopLoss": num(item.get("stopLoss")) or num(candidate.get("defaultStopLoss")),
-                "takeProfit": num(item.get("takeProfit")) or num(candidate.get("defaultTakeProfit")),
-                "takeProfitFraction": max(0.05, min(1.0, num(item.get("takeProfitFraction")) or 1.0)),
+                "stopLoss": num(item.get("stopLoss"))
+                or num(candidate.get("defaultStopLoss")),
+                "takeProfit": num(item.get("takeProfit"))
+                or num(candidate.get("defaultTakeProfit")),
+                "takeProfitFraction": max(
+                    0.05, min(1.0, num(item.get("takeProfitFraction")) or 1.0)
+                ),
             }
         )
     normalized_watchlist = []
@@ -945,22 +1424,38 @@ def normalize_model_decision(
     }
 
 
-def mark_to_market(book: dict[str, Any], live_by_symbol: dict[str, dict[str, Any]]) -> None:
+def mark_to_market(
+    book: dict[str, Any], live_by_symbol: dict[str, dict[str, Any]]
+) -> None:
     for position in book.get("openPositions", []):
         live = live_by_symbol.get(position["symbol"])
         if not live:
             continue
-        mark_price = num(live["premium"].get("markPrice")) or num(live["ticker24h"].get("lastPrice")) or num(position.get("entryPrice")) or 0
+        mark_price = (
+            num(live["premium"].get("markPrice"))
+            or num(live["ticker24h"].get("lastPrice"))
+            or num(position.get("entryPrice"))
+            or 0
+        )
         position["lastMarkPrice"] = mark_price
         position["lastMarkTime"] = now_iso()
         position["updatedAt"] = now_iso()
 
 
-def _risk_valid_for_side(side: str, mark_price: float, stop_loss: float | None, take_profit: float | None) -> bool:
-    return _stop_valid_for_side(side, mark_price, stop_loss) and _take_profit_valid_for_side(side, mark_price, take_profit)
+def _risk_valid_for_side(
+    side: str, mark_price: float, stop_loss: float | None, take_profit: float | None
+) -> bool:
+    return _stop_valid_for_side(
+        side, mark_price, stop_loss
+    ) and _take_profit_valid_for_side(side, mark_price, take_profit)
 
 
-def _reward_r_multiple(side: str, reference_price: float, stop_loss: float | None, take_profit: float | None) -> float | None:
+def _reward_r_multiple(
+    side: str,
+    reference_price: float,
+    stop_loss: float | None,
+    take_profit: float | None,
+) -> float | None:
     if reference_price <= 0 or stop_loss is None or take_profit is None:
         return None
     risk = abs(reference_price - stop_loss)
@@ -1129,7 +1624,9 @@ def _place_live_protection_orders_with_fallback(
                 requested={**requested, "takeProfit": None, "takeProfitFraction": None},
                 exchange_result=result,
             )
-        warnings.append(f"Placed stop-only live protection for {symbol} after take-profit placement failed.")
+        warnings.append(
+            f"Placed stop-only live protection for {symbol} after take-profit placement failed."
+        )
     except Exception as stop_error:
         if decision_id:
             append_execution_event(
@@ -1144,7 +1641,9 @@ def _place_live_protection_orders_with_fallback(
                 success=False,
                 error=stop_error,
             )
-        warnings.append(f"Stop-only live protection also failed for {symbol}: {stop_error}")
+        warnings.append(
+            f"Stop-only live protection also failed for {symbol}: {stop_error}"
+        )
     return warnings
 
 
@@ -1158,7 +1657,9 @@ def _stop_valid_for_side(side: str, mark_price: float, stop_loss: float | None) 
     return True
 
 
-def _take_profit_valid_for_side(side: str, mark_price: float, take_profit: float | None) -> bool:
+def _take_profit_valid_for_side(
+    side: str, mark_price: float, take_profit: float | None
+) -> bool:
     if side == "long":
         if take_profit is not None and take_profit <= mark_price:
             return False
@@ -1168,7 +1669,9 @@ def _take_profit_valid_for_side(side: str, mark_price: float, take_profit: float
     return True
 
 
-def _take_profit_reached_for_side(side: str, mark_price: float, take_profit: float | None) -> bool:
+def _take_profit_reached_for_side(
+    side: str, mark_price: float, take_profit: float | None
+) -> bool:
     if take_profit is None:
         return False
     if side == "long":
@@ -1214,17 +1717,30 @@ def apply_trailing_profit_stops(
     actions: list[dict[str, Any]] = []
     warnings: list[str] = []
     execution_events: list[dict[str, Any]] = []
-    use_exchange_orders = bool(settings and settings.get("liveExecution", {}).get("useExchangeProtectionOrders", True))
+    use_exchange_orders = bool(
+        settings
+        and settings.get("liveExecution", {}).get("useExchangeProtectionOrders", True)
+    )
     for position in list(book.get("openPositions", [])):
-        mark_price = num(position.get("lastMarkPrice")) or num(position.get("entryPrice"))
+        mark_price = num(position.get("lastMarkPrice")) or num(
+            position.get("entryPrice")
+        )
         proposed_stop = _trailing_profit_stop(position)
         if proposed_stop is None or mark_price is None:
             continue
         current_stop = num(position.get("stopLoss"))
         side = str(position.get("side") or "").lower()
-        if side == "long" and current_stop is not None and current_stop >= proposed_stop:
+        if (
+            side == "long"
+            and current_stop is not None
+            and current_stop >= proposed_stop
+        ):
             continue
-        if side == "short" and current_stop is not None and current_stop <= proposed_stop:
+        if (
+            side == "short"
+            and current_stop is not None
+            and current_stop <= proposed_stop
+        ):
             continue
         if not _stop_valid_for_side(side, mark_price, proposed_stop):
             continue
@@ -1235,7 +1751,13 @@ def apply_trailing_profit_stops(
             current["updatedAt"] = now_iso()
             position = current
             break
-        if live_mode and status and status.get("canExecute") and live_config and use_exchange_orders:
+        if (
+            live_mode
+            and status
+            and status.get("canExecute")
+            and live_config
+            and use_exchange_orders
+        ):
             exchange_id = str(live_config.get("exchange") or "").strip().lower()
             try:
                 cancel_result = cancel_all_open_orders(live_config, position["symbol"])
@@ -1263,14 +1785,18 @@ def apply_trailing_profit_stops(
                     success=False,
                     error=error,
                 )
-                warnings.append(f"Trailing stop update failed for {position['symbol']}: {error}")
+                warnings.append(
+                    f"Trailing stop update failed for {position['symbol']}: {error}"
+                )
             else:
                 warnings.extend(
                     _place_live_protection_orders_with_fallback(
                         live_config,
                         symbol=position["symbol"],
                         position_side=position["side"],
-                        quantity=num(position.get("quantity")) if position.get("takeProfit") is not None else None,
+                        quantity=num(position.get("quantity"))
+                        if position.get("takeProfit") is not None
+                        else None,
                         stop_loss=proposed_stop,
                         take_profit=num(position.get("takeProfit")),
                         take_profit_fraction=num(position.get("takeProfitFraction")),
@@ -1295,7 +1821,9 @@ def apply_trailing_profit_stops(
     return actions, warnings, execution_events
 
 
-def apply_protection_hits(book: dict[str, Any], decision_id: str) -> list[dict[str, Any]]:
+def apply_protection_hits(
+    book: dict[str, Any], decision_id: str
+) -> list[dict[str, Any]]:
     actions: list[dict[str, Any]] = []
     for position in list(book.get("openPositions", [])):
         mark_price = num(position.get("lastMarkPrice"))
@@ -1306,12 +1834,21 @@ def apply_protection_hits(book: dict[str, Any], decision_id: str) -> list[dict[s
         take_profit_fraction = num(position.get("takeProfitFraction"))
         if position["side"] == "long":
             if stop_loss is not None and mark_price <= stop_loss:
-                book, action = close_position(book, position, mark_price, decision_id, "stop_loss_hit")
+                book, action = close_position(
+                    book, position, mark_price, decision_id, "stop_loss_hit"
+                )
                 actions.append(action)
                 continue
             if take_profit is not None and mark_price >= take_profit:
                 if take_profit_fraction is not None and take_profit_fraction < 0.999:
-                    book, action = reduce_position(book, position, mark_price, take_profit_fraction, decision_id, "take_profit_hit")
+                    book, action = reduce_position(
+                        book,
+                        position,
+                        mark_price,
+                        take_profit_fraction,
+                        decision_id,
+                        "take_profit_hit",
+                    )
                     for current in book.get("openPositions", []):
                         if current["id"] != position["id"]:
                             continue
@@ -1320,17 +1857,28 @@ def apply_protection_hits(book: dict[str, Any], decision_id: str) -> list[dict[s
                         current["updatedAt"] = now_iso()
                         break
                 else:
-                    book, action = close_position(book, position, mark_price, decision_id, "take_profit_hit")
+                    book, action = close_position(
+                        book, position, mark_price, decision_id, "take_profit_hit"
+                    )
                 actions.append(action)
                 continue
         else:
             if stop_loss is not None and mark_price >= stop_loss:
-                book, action = close_position(book, position, mark_price, decision_id, "stop_loss_hit")
+                book, action = close_position(
+                    book, position, mark_price, decision_id, "stop_loss_hit"
+                )
                 actions.append(action)
                 continue
             if take_profit is not None and mark_price <= take_profit:
                 if take_profit_fraction is not None and take_profit_fraction < 0.999:
-                    book, action = reduce_position(book, position, mark_price, take_profit_fraction, decision_id, "take_profit_hit")
+                    book, action = reduce_position(
+                        book,
+                        position,
+                        mark_price,
+                        take_profit_fraction,
+                        decision_id,
+                        "take_profit_hit",
+                    )
                     for current in book.get("openPositions", []):
                         if current["id"] != position["id"]:
                             continue
@@ -1339,7 +1887,9 @@ def apply_protection_hits(book: dict[str, Any], decision_id: str) -> list[dict[s
                         current["updatedAt"] = now_iso()
                         break
                 else:
-                    book, action = close_position(book, position, mark_price, decision_id, "take_profit_hit")
+                    book, action = close_position(
+                        book, position, mark_price, decision_id, "take_profit_hit"
+                    )
                 actions.append(action)
                 continue
     return actions
@@ -1436,34 +1986,55 @@ def sync_live_book(
     session_started_at = book.get("sessionStartedAt") or derive_session_started_at(book)
     if session_started_at:
         book["sessionStartedAt"] = session_started_at
-    snapshot = fetch_account_snapshot(live_config, session_started_at=session_started_at)
+    snapshot = fetch_account_snapshot(
+        live_config, session_started_at=session_started_at
+    )
     snapshot["sessionStartedAt"] = session_started_at
     accounting_note = str(snapshot.get("accountingNote") or "").strip()
     if accounting_note:
         warnings.append(accounting_note)
-    snapshot, cleanup_warnings = _cleanup_orphan_live_protection_orders(snapshot, settings, live_config, status)
+    snapshot, cleanup_warnings = _cleanup_orphan_live_protection_orders(
+        snapshot, settings, live_config, status
+    )
     warnings.extend(cleanup_warnings)
     prior_positions = {item["symbol"]: item for item in book.get("openPositions", [])}
     merged_orders = [normalize_order(item) for item in snapshot.get("openOrders", [])]
-    use_exchange_protection = settings.get("liveExecution", {}).get("useExchangeProtectionOrders", True)
+    use_exchange_protection = settings.get("liveExecution", {}).get(
+        "useExchangeProtectionOrders", True
+    )
     merged_positions = []
     for position in snapshot["openPositions"]:
         prior = prior_positions.get(position["symbol"], {})
-        protection = _infer_exchange_protection_from_orders(position, merged_orders) if use_exchange_protection else {}
+        protection = (
+            _infer_exchange_protection_from_orders(position, merged_orders)
+            if use_exchange_protection
+            else {}
+        )
         merged = normalize_position(
             {
                 **position,
-                "stopLoss": protection.get("stopLoss") if use_exchange_protection else prior.get("stopLoss"),
-                "takeProfit": protection.get("takeProfit") if use_exchange_protection else prior.get("takeProfit"),
-                "takeProfitFraction": protection.get("takeProfitFraction") if use_exchange_protection else prior.get("takeProfitFraction"),
+                "stopLoss": protection.get("stopLoss")
+                if use_exchange_protection
+                else prior.get("stopLoss"),
+                "takeProfit": protection.get("takeProfit")
+                if use_exchange_protection
+                else prior.get("takeProfit"),
+                "takeProfitFraction": protection.get("takeProfitFraction")
+                if use_exchange_protection
+                else prior.get("takeProfitFraction"),
                 "openedAt": prior.get("openedAt") or now_iso(),
                 "entryReason": prior.get("entryReason") or "synced_from_exchange",
                 "decisionId": prior.get("decisionId"),
             }
         )
         merged_positions.append(merged)
-    exchange_closed_trades = [normalize_exchange_closed_trade(item) for item in snapshot.get("exchangeClosedTrades", [])]
-    should_seed_equity_baseline = not book.get("decisions") and not book.get("closedTrades")
+    exchange_closed_trades = [
+        normalize_exchange_closed_trade(item)
+        for item in snapshot.get("exchangeClosedTrades", [])
+    ]
+    should_seed_equity_baseline = not book.get("decisions") and not book.get(
+        "closedTrades"
+    )
     snapshot_equity = num(snapshot.get("equityUsd"))
     book.update(
         {
@@ -1489,22 +2060,32 @@ def sync_live_book(
         current_high_watermark = num(book.get("highWatermarkEquity"))
         if current_initial is None or current_initial <= 0:
             book["initialCapitalUsd"] = snapshot_equity
-        if should_seed_equity_baseline or current_high_watermark is None or current_high_watermark <= 0:
+        if (
+            should_seed_equity_baseline
+            or current_high_watermark is None
+            or current_high_watermark <= 0
+        ):
             book["highWatermarkEquity"] = snapshot_equity
     return book, warnings, status, live_config
 
 
-def refresh_account_state_after_settings_save(*, reset_live_session: bool = False, instance_id: str | None = None) -> dict[str, Any]:
+def refresh_account_state_after_settings_save(
+    *, reset_live_session: bool = False, instance_id: str | None = None
+) -> dict[str, Any]:
     settings = read_trading_settings(instance_id)
     state = read_trading_state(settings, instance_id)
 
-    paper_has_history = bool(state["paper"].get("decisions") or state["paper"].get("closedTrades"))
+    paper_has_history = bool(
+        state["paper"].get("decisions") or state["paper"].get("closedTrades")
+    )
     if not paper_has_history:
         state["paper"]["initialCapitalUsd"] = settings["initialCapitalUsd"]
         if not state["paper"].get("openPositions"):
             state["paper"]["highWatermarkEquity"] = settings["initialCapitalUsd"]
 
-    live_has_history = bool(state["live"].get("decisions") or state["live"].get("closedTrades"))
+    live_has_history = bool(
+        state["live"].get("decisions") or state["live"].get("closedTrades")
+    )
     if not live_has_history:
         state["live"]["initialCapitalUsd"] = settings["initialCapitalUsd"]
         if not state["live"].get("openPositions"):
@@ -1512,7 +2093,9 @@ def refresh_account_state_after_settings_save(*, reset_live_session: bool = Fals
     if reset_live_session:
         state["live"]["sessionStartedAt"] = now_iso()
         state["live"]["exchangeClosedTrades"] = []
-    elif settings.get("liveTrading", {}).get("enabled") and not state["live"].get("sessionStartedAt"):
+    elif settings.get("liveTrading", {}).get("enabled") and not state["live"].get(
+        "sessionStartedAt"
+    ):
         state["live"]["sessionStartedAt"] = now_iso()
 
     live_sync_warnings: list[str] = []
@@ -1549,9 +2132,13 @@ def refresh_account_state_after_settings_save(*, reset_live_session: bool = Fals
     if should_sync_live:
         live_sync_attempted = True
         try:
-            state["live"], live_sync_warnings, live_status_payload, live_config = sync_live_book(state["live"], settings, instance_id)
+            state["live"], live_sync_warnings, live_status_payload, live_config = (
+                sync_live_book(state["live"], settings, instance_id)
+            )
         except Exception as error:
-            live_sync_warnings = [f"Live account sync after settings save failed: {error}"]
+            live_sync_warnings = [
+                f"Live account sync after settings save failed: {error}"
+            ]
 
     write_trading_state(state, instance_id)
     return {
@@ -1577,9 +2164,13 @@ def apply_live_position_action(
     execution_events: list[dict[str, Any]] = []
     exchange_id = str(live_config.get("exchange") or "").strip().lower()
     decision = action["decision"]
-    mark_price = num(position.get("lastMarkPrice")) or num(position.get("entryPrice")) or 0
+    mark_price = (
+        num(position.get("lastMarkPrice")) or num(position.get("entryPrice")) or 0
+    )
     if decision in {"close", "reduce"} and not status["canExecute"]:
-        warnings.append(f"Live execution skipped for {position['symbol']}: real execution is not enabled.")
+        warnings.append(
+            f"Live execution skipped for {position['symbol']}: real execution is not enabled."
+        )
         return book, actions, warnings, execution_events
     if decision == "close":
         cancel_result = cancel_all_open_orders(live_config, position["symbol"])
@@ -1595,7 +2186,13 @@ def apply_live_position_action(
             exchange_result=cancel_result,
         )
         order_side = "SELL" if position["side"] == "long" else "BUY"
-        order_result = place_market_order(live_config, symbol=position["symbol"], side=order_side, quantity=position["quantity"], reduce_only=True)
+        order_result = place_market_order(
+            live_config,
+            symbol=position["symbol"],
+            side=order_side,
+            quantity=position["quantity"],
+            reduce_only=True,
+        )
         append_execution_event(
             execution_events,
             decision_id=decision_id,
@@ -1604,10 +2201,16 @@ def apply_live_position_action(
             symbol=position["symbol"],
             side=position["side"],
             exchange=exchange_id,
-            requested={"orderSide": order_side, "quantity": position["quantity"], "reduceOnly": True},
+            requested={
+                "orderSide": order_side,
+                "quantity": position["quantity"],
+                "reduceOnly": True,
+            },
             exchange_result=order_result,
         )
-        book, recorded = close_position(book, position, mark_price, decision_id, action["reason"] or "model_close")
+        book, recorded = close_position(
+            book, position, mark_price, decision_id, action["reason"] or "model_close"
+        )
         recorded["exchange"] = True
         actions.append(recorded)
         return book, actions, warnings, execution_events
@@ -1619,7 +2222,12 @@ def apply_live_position_action(
         existing_take_profit = num(position.get("takeProfit"))
         existing_take_profit_fraction = num(position.get("takeProfitFraction"))
         try:
-            normalized_qty = normalize_quantity(live_config, position["symbol"], quantity=close_qty, reference_price=mark_price)
+            normalized_qty = normalize_quantity(
+                live_config,
+                position["symbol"],
+                quantity=close_qty,
+                reference_price=mark_price,
+            )
         except Exception as error:
             warnings.append(f"Live reduce skipped for {position['symbol']}: {error}")
             append_execution_event(
@@ -1630,7 +2238,11 @@ def apply_live_position_action(
                 symbol=position["symbol"],
                 side=position["side"],
                 exchange=exchange_id,
-                requested={"requestedQuantity": close_qty, "reduceFraction": action["reduceFraction"], "referencePrice": mark_price},
+                requested={
+                    "requestedQuantity": close_qty,
+                    "reduceFraction": action["reduceFraction"],
+                    "referencePrice": mark_price,
+                },
                 success=False,
                 error=error,
             )
@@ -1648,7 +2260,13 @@ def apply_live_position_action(
                 requested={"reason": "reduce_before_market_order"},
                 exchange_result=cancel_result,
             )
-            order_result = place_market_order(live_config, symbol=position["symbol"], side=order_side, quantity=normalized_qty, reduce_only=True)
+            order_result = place_market_order(
+                live_config,
+                symbol=position["symbol"],
+                side=order_side,
+                quantity=normalized_qty,
+                reduce_only=True,
+            )
             append_execution_event(
                 execution_events,
                 decision_id=decision_id,
@@ -1676,11 +2294,17 @@ def apply_live_position_action(
                 symbol=position["symbol"],
                 side=position["side"],
                 exchange=exchange_id,
-                requested={"orderSide": order_side, "quantity": normalized_qty, "reduceOnly": True},
+                requested={
+                    "orderSide": order_side,
+                    "quantity": normalized_qty,
+                    "reduceOnly": True,
+                },
                 success=False,
                 error=error,
             )
-            if settings["liveExecution"]["useExchangeProtectionOrders"] and (existing_stop_loss is not None or existing_take_profit is not None):
+            if settings["liveExecution"]["useExchangeProtectionOrders"] and (
+                existing_stop_loss is not None or existing_take_profit is not None
+            ):
                 try:
                     restore_result = place_protection_orders(
                         live_config,
@@ -1708,7 +2332,9 @@ def apply_live_position_action(
                         exchange_result=restore_result,
                     )
                 except Exception as restore_error:
-                    warnings.append(f"Exchange protection restore failed for {position['symbol']}: {restore_error}")
+                    warnings.append(
+                        f"Exchange protection restore failed for {position['symbol']}: {restore_error}"
+                    )
                     append_execution_event(
                         execution_events,
                         decision_id=decision_id,
@@ -1727,19 +2353,45 @@ def apply_live_position_action(
                         error=restore_error,
                     )
             return book, actions, warnings, execution_events
-        actual_reduce_fraction = normalized_qty / position_qty if position_qty > 0 else action["reduceFraction"]
-        book, recorded = reduce_position(book, position, mark_price, actual_reduce_fraction, decision_id, action["reason"] or "model_reduce")
+        actual_reduce_fraction = (
+            normalized_qty / position_qty
+            if position_qty > 0
+            else action["reduceFraction"]
+        )
+        book, recorded = reduce_position(
+            book,
+            position,
+            mark_price,
+            actual_reduce_fraction,
+            decision_id,
+            action["reason"] or "model_reduce",
+        )
         if recorded:
             recorded["exchange"] = True
             actions.append(recorded)
-        remaining_position = next((item for item in book.get("openPositions", []) if item["id"] == position["id"]), None)
+        remaining_position = next(
+            (
+                item
+                for item in book.get("openPositions", [])
+                if item["id"] == position["id"]
+            ),
+            None,
+        )
         if remaining_position:
-            next_stop_loss = num(action.get("stopLoss")) if action.get("stopLoss") is not None else existing_stop_loss
+            next_stop_loss = (
+                num(action.get("stopLoss"))
+                if action.get("stopLoss") is not None
+                else existing_stop_loss
+            )
             next_take_profit = num(action.get("takeProfit"))
             next_take_profit_fraction = num(action.get("takeProfitFraction"))
             protection_valid = True
-            if settings["liveExecution"]["useExchangeProtectionOrders"] and (next_stop_loss is not None or next_take_profit is not None):
-                reference_price = num(remaining_position.get("lastMarkPrice")) or mark_price
+            if settings["liveExecution"]["useExchangeProtectionOrders"] and (
+                next_stop_loss is not None or next_take_profit is not None
+            ):
+                reference_price = (
+                    num(remaining_position.get("lastMarkPrice")) or mark_price
+                )
                 (
                     next_stop_loss,
                     next_take_profit,
@@ -1758,9 +2410,17 @@ def apply_live_position_action(
             for current in book.get("openPositions", []):
                 if current["id"] != position["id"]:
                     continue
-                current["stopLoss"] = next_stop_loss if protection_valid else existing_stop_loss
-                current["takeProfit"] = next_take_profit if protection_valid else existing_take_profit
-                current["takeProfitFraction"] = next_take_profit_fraction if protection_valid else existing_take_profit_fraction
+                current["stopLoss"] = (
+                    next_stop_loss if protection_valid else existing_stop_loss
+                )
+                current["takeProfit"] = (
+                    next_take_profit if protection_valid else existing_take_profit
+                )
+                current["takeProfitFraction"] = (
+                    next_take_profit_fraction
+                    if protection_valid
+                    else existing_take_profit_fraction
+                )
                 current["updatedAt"] = now_iso()
                 remaining_position = current
                 break
@@ -1800,18 +2460,31 @@ def apply_live_position_action(
             and _take_profit_reached_for_side(position["side"], mark_price, take_profit)
         ):
             if not status["canExecute"]:
-                warnings.append(f"Live partial take-profit skipped for {position['symbol']}: real execution is not enabled.")
+                warnings.append(
+                    f"Live partial take-profit skipped for {position['symbol']}: real execution is not enabled."
+                )
                 return book, actions, warnings, execution_events
             existing_stop_loss = num(position.get("stopLoss"))
             existing_take_profit = num(position.get("takeProfit"))
             existing_take_profit_fraction = num(position.get("takeProfitFraction"))
-            next_stop_loss = stop_loss if _stop_valid_for_side(position["side"], mark_price, stop_loss) else existing_stop_loss
+            next_stop_loss = (
+                stop_loss
+                if _stop_valid_for_side(position["side"], mark_price, stop_loss)
+                else existing_stop_loss
+            )
             position_qty = num(position.get("quantity")) or 0
             close_qty = position_qty * take_profit_fraction
             try:
-                normalized_qty = normalize_quantity(live_config, position["symbol"], quantity=close_qty, reference_price=mark_price)
+                normalized_qty = normalize_quantity(
+                    live_config,
+                    position["symbol"],
+                    quantity=close_qty,
+                    reference_price=mark_price,
+                )
             except Exception as error:
-                warnings.append(f"Live partial take-profit skipped for {position['symbol']}: {error}")
+                warnings.append(
+                    f"Live partial take-profit skipped for {position['symbol']}: {error}"
+                )
                 append_execution_event(
                     execution_events,
                     decision_id=decision_id,
@@ -1820,7 +2493,11 @@ def apply_live_position_action(
                     symbol=position["symbol"],
                     side=position["side"],
                     exchange=exchange_id,
-                    requested={"requestedQuantity": close_qty, "takeProfitFraction": take_profit_fraction, "referencePrice": mark_price},
+                    requested={
+                        "requestedQuantity": close_qty,
+                        "takeProfitFraction": take_profit_fraction,
+                        "referencePrice": mark_price,
+                    },
                     success=False,
                     error=error,
                 )
@@ -1839,7 +2516,13 @@ def apply_live_position_action(
                     requested={"reason": "partial_take_profit_before_market_order"},
                     exchange_result=cancel_result,
                 )
-                order_result = place_market_order(live_config, symbol=position["symbol"], side=order_side, quantity=normalized_qty, reduce_only=True)
+                order_result = place_market_order(
+                    live_config,
+                    symbol=position["symbol"],
+                    side=order_side,
+                    quantity=normalized_qty,
+                    reduce_only=True,
+                )
                 append_execution_event(
                     execution_events,
                     decision_id=decision_id,
@@ -1859,7 +2542,9 @@ def apply_live_position_action(
                     exchange_result=order_result,
                 )
             except Exception as error:
-                warnings.append(f"Live partial take-profit failed for {position['symbol']}: {error}")
+                warnings.append(
+                    f"Live partial take-profit failed for {position['symbol']}: {error}"
+                )
                 append_execution_event(
                     execution_events,
                     decision_id=decision_id,
@@ -1868,11 +2553,17 @@ def apply_live_position_action(
                     symbol=position["symbol"],
                     side=position["side"],
                     exchange=exchange_id,
-                    requested={"orderSide": order_side, "quantity": normalized_qty, "reduceOnly": True},
+                    requested={
+                        "orderSide": order_side,
+                        "quantity": normalized_qty,
+                        "reduceOnly": True,
+                    },
                     success=False,
                     error=error,
                 )
-                if settings["liveExecution"]["useExchangeProtectionOrders"] and (existing_stop_loss is not None or existing_take_profit is not None):
+                if settings["liveExecution"]["useExchangeProtectionOrders"] and (
+                    existing_stop_loss is not None or existing_take_profit is not None
+                ):
                     try:
                         restore_result = place_protection_orders(
                             live_config,
@@ -1900,7 +2591,9 @@ def apply_live_position_action(
                             exchange_result=restore_result,
                         )
                     except Exception as restore_error:
-                        warnings.append(f"Exchange protection restore failed for {position['symbol']}: {restore_error}")
+                        warnings.append(
+                            f"Exchange protection restore failed for {position['symbol']}: {restore_error}"
+                        )
                         append_execution_event(
                             execution_events,
                             decision_id=decision_id,
@@ -1919,12 +2612,30 @@ def apply_live_position_action(
                             error=restore_error,
                         )
                 return book, actions, warnings, execution_events
-            actual_take_profit_fraction = normalized_qty / position_qty if position_qty > 0 else take_profit_fraction
-            book, recorded = reduce_position(book, position, mark_price, actual_take_profit_fraction, decision_id, action["reason"] or "model_partial_take_profit")
+            actual_take_profit_fraction = (
+                normalized_qty / position_qty
+                if position_qty > 0
+                else take_profit_fraction
+            )
+            book, recorded = reduce_position(
+                book,
+                position,
+                mark_price,
+                actual_take_profit_fraction,
+                decision_id,
+                action["reason"] or "model_partial_take_profit",
+            )
             if recorded:
                 recorded["exchange"] = True
                 actions.append(recorded)
-            remaining_position = next((item for item in book.get("openPositions", []) if item["id"] == position["id"]), None)
+            remaining_position = next(
+                (
+                    item
+                    for item in book.get("openPositions", [])
+                    if item["id"] == position["id"]
+                ),
+                None,
+            )
             if remaining_position:
                 for current in book.get("openPositions", []):
                     if current["id"] != position["id"]:
@@ -1935,7 +2646,10 @@ def apply_live_position_action(
                     current["updatedAt"] = now_iso()
                     remaining_position = current
                     break
-                if settings["liveExecution"]["useExchangeProtectionOrders"] and next_stop_loss is not None:
+                if (
+                    settings["liveExecution"]["useExchangeProtectionOrders"]
+                    and next_stop_loss is not None
+                ):
                     (
                         next_stop_loss,
                         _,
@@ -1945,7 +2659,8 @@ def apply_live_position_action(
                     ) = _validate_live_protection_inputs(
                         symbol=position["symbol"],
                         side=position["side"],
-                        reference_price=num(remaining_position.get("lastMarkPrice")) or mark_price,
+                        reference_price=num(remaining_position.get("lastMarkPrice"))
+                        or mark_price,
                         stop_loss=next_stop_loss,
                         take_profit=None,
                         take_profit_fraction=None,
@@ -1984,7 +2699,9 @@ def apply_live_position_action(
         )
         warnings.extend(protection_warnings)
         if not protection_valid:
-            warnings.append(f"Ignored invalid live protection update for {position['symbol']}.")
+            warnings.append(
+                f"Ignored invalid live protection update for {position['symbol']}."
+            )
             append_execution_event(
                 execution_events,
                 decision_id=decision_id,
@@ -1993,7 +2710,11 @@ def apply_live_position_action(
                 symbol=position["symbol"],
                 side=position["side"],
                 exchange=exchange_id,
-                requested={"stopLoss": stop_loss, "takeProfit": take_profit, "takeProfitFraction": take_profit_fraction},
+                requested={
+                    "stopLoss": stop_loss,
+                    "takeProfit": take_profit,
+                    "takeProfitFraction": take_profit_fraction,
+                },
                 success=False,
                 error="invalid live protection update",
             )
@@ -2006,7 +2727,10 @@ def apply_live_position_action(
             current["takeProfitFraction"] = take_profit_fraction
             current["updatedAt"] = now_iso()
             break
-        if status["canExecute"] and settings["liveExecution"]["useExchangeProtectionOrders"]:
+        if (
+            status["canExecute"]
+            and settings["liveExecution"]["useExchangeProtectionOrders"]
+        ):
             cancel_result = cancel_all_open_orders(live_config, position["symbol"])
             append_execution_event(
                 execution_events,
@@ -2057,14 +2781,25 @@ def apply_paper_position_action(
 ) -> tuple[dict[str, Any], list[dict[str, Any]], list[str]]:
     actions: list[dict[str, Any]] = []
     warnings: list[str] = []
-    mark_price = num(position.get("lastMarkPrice")) or num(position.get("entryPrice")) or 0
+    mark_price = (
+        num(position.get("lastMarkPrice")) or num(position.get("entryPrice")) or 0
+    )
     decision = action["decision"]
     if decision == "close":
-        book, recorded = close_position(book, position, mark_price, decision_id, action["reason"] or "model_close")
+        book, recorded = close_position(
+            book, position, mark_price, decision_id, action["reason"] or "model_close"
+        )
         actions.append(recorded)
         return book, actions, warnings
     if decision == "reduce":
-        book, recorded = reduce_position(book, position, mark_price, action["reduceFraction"], decision_id, action["reason"] or "model_reduce")
+        book, recorded = reduce_position(
+            book,
+            position,
+            mark_price,
+            action["reduceFraction"],
+            decision_id,
+            action["reason"] or "model_reduce",
+        )
         if recorded:
             actions.append(recorded)
         return book, actions, warnings
@@ -2073,19 +2808,41 @@ def apply_paper_position_action(
     take_profit_fraction = num(action.get("takeProfitFraction"))
     if take_profit_fraction is not None:
         take_profit_fraction = max(0.05, min(1.0, take_profit_fraction))
-    if decision in {"hold", "update"} and (stop_loss is not None or take_profit is not None or take_profit_fraction is not None):
+    if decision in {"hold", "update"} and (
+        stop_loss is not None
+        or take_profit is not None
+        or take_profit_fraction is not None
+    ):
         if (
             take_profit is not None
             and take_profit_fraction is not None
             and take_profit_fraction < 1.0
             and _take_profit_reached_for_side(position["side"], mark_price, take_profit)
         ):
-            book, recorded = reduce_position(book, position, mark_price, take_profit_fraction, decision_id, action["reason"] or "model_partial_take_profit")
+            book, recorded = reduce_position(
+                book,
+                position,
+                mark_price,
+                take_profit_fraction,
+                decision_id,
+                action["reason"] or "model_partial_take_profit",
+            )
             if recorded:
                 actions.append(recorded)
-            remaining_position = next((item for item in book.get("openPositions", []) if item["id"] == position["id"]), None)
+            remaining_position = next(
+                (
+                    item
+                    for item in book.get("openPositions", [])
+                    if item["id"] == position["id"]
+                ),
+                None,
+            )
             if remaining_position:
-                next_stop_loss = stop_loss if _stop_valid_for_side(position["side"], mark_price, stop_loss) else num(position.get("stopLoss"))
+                next_stop_loss = (
+                    stop_loss
+                    if _stop_valid_for_side(position["side"], mark_price, stop_loss)
+                    else num(position.get("stopLoss"))
+                )
                 for current in book.get("openPositions", []):
                     if current["id"] != position["id"]:
                         continue
@@ -2095,7 +2852,9 @@ def apply_paper_position_action(
                     current["updatedAt"] = now_iso()
                     break
             return book, actions, warnings
-        if not _risk_valid_for_side(position["side"], mark_price, stop_loss, take_profit):
+        if not _risk_valid_for_side(
+            position["side"], mark_price, stop_loss, take_profit
+        ):
             warnings.append(f"Ignored invalid risk update for {position['symbol']}.")
             return book, actions, warnings
         for current in book.get("openPositions", []):
@@ -2136,7 +2895,9 @@ def apply_account_circuit_breaker(
         book["circuitBreakerReason"] = None
         return book, [], [], []
     book["circuitBreakerTripped"] = True
-    book["circuitBreakerReason"] = f"Drawdown {account['drawdownPct']:.2f}% breached max {settings['maxAccountDrawdownPct']:.2f}%."
+    book["circuitBreakerReason"] = (
+        f"Drawdown {account['drawdownPct']:.2f}% breached max {settings['maxAccountDrawdownPct']:.2f}%."
+    )
     actions: list[dict[str, Any]] = []
     warnings: list[str] = []
     execution_events: list[dict[str, Any]] = []
@@ -2144,7 +2905,9 @@ def apply_account_circuit_breaker(
     for position in list(book.get("openPositions", [])):
         if live_mode:
             if not live_status_payload or not live_status_payload.get("canExecute"):
-                warnings.append(f"Circuit breaker could not close live {position['symbol']} because real execution is not enabled.")
+                warnings.append(
+                    f"Circuit breaker could not close live {position['symbol']} because real execution is not enabled."
+                )
                 continue
             cancel_result = cancel_all_open_orders(live_config, position["symbol"])
             append_execution_event(
@@ -2159,7 +2922,13 @@ def apply_account_circuit_breaker(
                 exchange_result=cancel_result,
             )
             order_side = "SELL" if position["side"] == "long" else "BUY"
-            order_result = place_market_order(live_config, symbol=position["symbol"], side=order_side, quantity=position["quantity"], reduce_only=True)
+            order_result = place_market_order(
+                live_config,
+                symbol=position["symbol"],
+                side=order_side,
+                quantity=position["quantity"],
+                reduce_only=True,
+            )
             append_execution_event(
                 execution_events,
                 decision_id=decision_id,
@@ -2168,7 +2937,11 @@ def apply_account_circuit_breaker(
                 symbol=position["symbol"],
                 side=position["side"],
                 exchange=exchange_id,
-                requested={"orderSide": order_side, "quantity": position["quantity"], "reduceOnly": True},
+                requested={
+                    "orderSide": order_side,
+                    "quantity": position["quantity"],
+                    "reduceOnly": True,
+                },
                 exchange_result=order_result,
             )
         book, recorded = close_position(
@@ -2184,7 +2957,9 @@ def apply_account_circuit_breaker(
     return book, actions, warnings, execution_events
 
 
-def _fetch_live_contexts(symbols: list[str], prompt_kline_feeds: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], list[str]]:
+def _fetch_live_contexts(
+    symbols: list[str], prompt_kline_feeds: dict[str, Any]
+) -> tuple[dict[str, dict[str, Any]], list[str]]:
     return _fetch_live_contexts_for_exchange(symbols, prompt_kline_feeds)
 
 
@@ -2197,7 +2972,9 @@ def _fetch_live_contexts_for_exchange(
     warnings: list[str] = []
     with ThreadPoolExecutor(max_workers=min(4, max(1, len(symbols)))) as executor:
         futures = {
-            executor.submit(fetch_candidate_live_context, symbol, prompt_kline_feeds, exchange_id): symbol
+            executor.submit(
+                fetch_candidate_live_context, symbol, prompt_kline_feeds, exchange_id
+            ): symbol
             for symbol in symbols
         }
         for future in as_completed(futures):
@@ -2209,18 +2986,31 @@ def _fetch_live_contexts_for_exchange(
     return live_by_symbol, warnings
 
 
-def run_trading_cycle(reason: str = "manual", mode_override: str | None = None, instance_id: str | None = None) -> dict[str, Any]:
+def run_trading_cycle(
+    reason: str = "manual",
+    mode_override: str | None = None,
+    instance_id: str | None = None,
+) -> dict[str, Any]:
     settings = read_trading_settings(instance_id)
     settings["mode"] = clean_mode(mode_override or settings["mode"])
     universe = read_fixed_universe(instance_id)
     account_key = account_key_for_mode(settings["mode"])
-    cycle_exchange_id = str(settings.get("activeExchange") or "binance").strip().lower() or "binance"
+    cycle_exchange_id = (
+        str(settings.get("activeExchange") or "binance").strip().lower() or "binance"
+    )
     live_config = None
     if account_key == "live":
         live_config = read_live_trading_config(instance_id)
-        cycle_exchange_id = str(live_config.get("exchange") or cycle_exchange_id).strip().lower() or cycle_exchange_id
+        cycle_exchange_id = (
+            str(live_config.get("exchange") or cycle_exchange_id).strip().lower()
+            or cycle_exchange_id
+        )
     scan = read_latest_scan(cycle_exchange_id, instance_id)
-    if universe.get("dynamicSource", {}).get("enabled") or not scan["opportunities"] or str(scan.get("exchange") or "").strip().lower() != cycle_exchange_id:
+    if (
+        universe.get("dynamicSource", {}).get("enabled")
+        or not scan["opportunities"]
+        or str(scan.get("exchange") or "").strip().lower() != cycle_exchange_id
+    ):
         scan = refresh_candidate_pool(cycle_exchange_id, instance_id)
     state = read_trading_state(settings, instance_id)
     book = state[account_key]
@@ -2232,16 +3022,22 @@ def run_trading_cycle(reason: str = "manual", mode_override: str | None = None, 
     execution_events: list[dict[str, Any]] = []
     live_status_payload = None
     if account_key == "live":
-        book, live_warnings, live_status_payload, live_config = sync_live_book(book, settings, instance_id)
+        book, live_warnings, live_status_payload, live_config = sync_live_book(
+            book, settings, instance_id
+        )
         warnings.extend(live_warnings)
         state["live"] = book
-        active_cooldown = (live_status_payload or {}).get("cooldown") or cooldown_status(cycle_exchange_id)
+        active_cooldown = (live_status_payload or {}).get(
+            "cooldown"
+        ) or cooldown_status(cycle_exchange_id)
         if active_cooldown.get("active"):
             account_snapshot = summarize_account(book, settings)
             provider = read_llm_provider(instance_id)
             summary = f"Skipped live cycle because {str(cycle_exchange_id).upper()} API cooldown is active."
             book["lastDecisionAt"] = now_iso()
-            warnings = dedupe_messages(warnings + [active_cooldown.get("message") or summary])
+            warnings = dedupe_messages(
+                warnings + [active_cooldown.get("message") or summary]
+            )
             decision = normalize_decision(
                 {
                     "id": decision_id,
@@ -2288,7 +3084,11 @@ def run_trading_cycle(reason: str = "manual", mode_override: str | None = None, 
                 "instanceId": instance_id,
             }
     prompt_settings = read_prompt_settings(instance_id)
-    prompt_kline_feeds = prompt_settings.get("klineFeeds") if isinstance(prompt_settings.get("klineFeeds"), dict) else {}
+    prompt_kline_feeds = (
+        prompt_settings.get("klineFeeds")
+        if isinstance(prompt_settings.get("klineFeeds"), dict)
+        else {}
+    )
     raw_candidates = candidate_universe_from_scan(scan)
     symbols = []
     for item in raw_candidates:
@@ -2298,58 +3098,74 @@ def run_trading_cycle(reason: str = "manual", mode_override: str | None = None, 
     for position in book.get("openPositions", []):
         if position["symbol"] not in symbols:
             symbols.append(position["symbol"])
-    live_by_symbol, live_context_warnings = _fetch_live_contexts_for_exchange(symbols, prompt_kline_feeds, cycle_exchange_id)
+    live_by_symbol, live_context_warnings = _fetch_live_contexts_for_exchange(
+        symbols, prompt_kline_feeds, cycle_exchange_id
+    )
     warnings.extend(live_context_warnings)
     mark_to_market(book, live_by_symbol)
     protection_actions = apply_protection_hits(book, decision_id)
-    trailing_actions, trailing_warnings, trailing_execution_events = apply_trailing_profit_stops(
-        book,
-        live_mode=account_key == "live",
-        decision_id=decision_id,
-        status=live_status_payload,
-        live_config=live_config,
-        settings=settings,
+    trailing_actions, trailing_warnings, trailing_execution_events = (
+        apply_trailing_profit_stops(
+            book,
+            live_mode=account_key == "live",
+            decision_id=decision_id,
+            status=live_status_payload,
+            live_config=live_config,
+            settings=settings,
+        )
     )
     warnings.extend(trailing_warnings)
     execution_events.extend(trailing_execution_events)
     gateway = get_active_exchange_gateway(cycle_exchange_id)
-    market_backdrop = fetch_market_backdrop(prompt_kline_feeds, cycle_exchange_id) if gateway.default_backdrop_symbol in symbols else {}
+    market_backdrop = (
+        fetch_market_backdrop(prompt_kline_feeds, cycle_exchange_id)
+        if gateway.default_backdrop_symbol in symbols
+        else {}
+    )
     candidate_snapshots = []
     for opportunity in raw_candidates:
         symbol = str(opportunity.get("symbol") or "").upper()
         live = live_by_symbol.get(symbol)
         if not live:
             continue
-        candidate_snapshots.append(build_candidate_snapshot(opportunity, live, settings, cycle_exchange_id))
+        candidate_snapshots.append(
+            build_candidate_snapshot(opportunity, live, settings, cycle_exchange_id)
+        )
     candidates_by_symbol = {item["symbol"]: item for item in candidate_snapshots}
     account_before = summarize_account(book, settings)
     provider = read_llm_provider(instance_id)
+    open_orders_normalized = [
+        normalize_order(item) for item in book.get("openOrders", [])
+    ]
     historical_lessons = historical_lessons_for_prompt(
         instance_id=instance_id,
         settings=settings,
         candidates=candidate_snapshots,
     )
-    prompt = build_prompt(
+    network_settings = read_network_settings(instance_id)
+    # Step 1: Position management — one LLM call, no candidates
+    pm_prompt = build_position_management_prompt(
         settings=settings,
         prompt_settings=prompt_settings,
         provider=provider,
-        market_backdrop=market_backdrop,
         account_summary=account_before,
         open_positions=account_before["openPositions"],
-        open_orders=[normalize_order(item) for item in book.get("openOrders", [])],
-        candidates=candidate_snapshots,
+        open_orders=open_orders_normalized,
         historical_lessons=historical_lessons,
     )
     model_result: dict[str, Any] | None = None
     try:
-        model_result = generate_trading_decision(prompt, provider, read_network_settings(instance_id))
+        model_result = generate_trading_decision(pm_prompt, provider, network_settings)
         parsed_model = normalize_model_decision(
             model_result["parsed"],
             open_positions=account_before["openPositions"],
             candidates_by_symbol=candidates_by_symbol,
         )
+        parsed_model[
+            "entry_actions"
+        ] = []  # cleared; filled by per-candidate calls below
     except ModelDecisionParseError as error:
-        warnings.append(f"Model decision failed: {error}")
+        warnings.append(f"Position management decision failed: {error}")
         model_result = {
             "provider": error.provider_result,
             "rawText": error.raw_text,
@@ -2358,22 +3174,64 @@ def run_trading_cycle(reason: str = "manual", mode_override: str | None = None, 
         }
         parsed_model = default_model_decision(account_before["openPositions"])
     except Exception as error:
-        warnings.append(f"Model decision failed: {error}")
+        warnings.append(f"Position management decision failed: {error}")
         parsed_model = default_model_decision(account_before["openPositions"])
+    # Step 2: Per-candidate analysis — parallel LLM calls
+    parallel_entries, parallel_warnings, candidate_provider, _per_candidate = (
+        _analyze_candidates_in_parallel(
+            candidate_snapshots,
+            settings=settings,
+            prompt_settings=prompt_settings,
+            provider=provider,
+            market_backdrop=market_backdrop,
+            account_summary=account_before,
+            open_positions=account_before["openPositions"],
+            historical_lessons=historical_lessons,
+            network_settings=network_settings,
+        )
+    )
+    warnings.extend(parallel_warnings)
+    if candidate_provider:
+        if model_result is None:
+            model_result = {}
+        model_result["provider"] = candidate_provider
+    parsed_model["entry_actions"] = parallel_entries
+    # Combine prompts for archival record
+    full_prompt = build_prompt(
+        settings=settings,
+        prompt_settings=prompt_settings,
+        provider=provider,
+        market_backdrop=market_backdrop,
+        account_summary=account_before,
+        open_positions=account_before["openPositions"],
+        open_orders=open_orders_normalized,
+        candidates=candidate_snapshots,
+        historical_lessons=historical_lessons,
+    )
+    prompt = full_prompt
     management_actions = list(protection_actions) + trailing_actions
     for instruction in parsed_model["position_actions"]:
-        position = next((item for item in list(book.get("openPositions", [])) if item["symbol"] == instruction["symbol"]), None)
+        position = next(
+            (
+                item
+                for item in list(book.get("openPositions", []))
+                if item["symbol"] == instruction["symbol"]
+            ),
+            None,
+        )
         if not position:
             continue
         if account_key == "live":
-            book, applied_actions, applied_warnings, applied_execution_events = apply_live_position_action(
-                book,
-                position,
-                instruction,
-                decision_id,
-                live_status_payload or {"canExecute": False},
-                live_config or read_live_trading_config(instance_id),
-                settings,
+            book, applied_actions, applied_warnings, applied_execution_events = (
+                apply_live_position_action(
+                    book,
+                    position,
+                    instruction,
+                    decision_id,
+                    live_status_payload or {"canExecute": False},
+                    live_config or read_live_trading_config(instance_id),
+                    settings,
+                )
             )
             execution_events.extend(applied_execution_events)
         else:
@@ -2385,13 +3243,15 @@ def run_trading_cycle(reason: str = "manual", mode_override: str | None = None, 
             )
         management_actions.extend(applied_actions)
         warnings.extend(applied_warnings)
-    book, breaker_actions, breaker_warnings, breaker_execution_events = apply_account_circuit_breaker(
-        book,
-        settings,
-        decision_id,
-        live_mode=account_key == "live",
-        live_status_payload=live_status_payload,
-        live_config=live_config,
+    book, breaker_actions, breaker_warnings, breaker_execution_events = (
+        apply_account_circuit_breaker(
+            book,
+            settings,
+            decision_id,
+            live_mode=account_key == "live",
+            live_status_payload=live_status_payload,
+            live_config=live_config,
+        )
     )
     warnings.extend(breaker_warnings)
     execution_events.extend(breaker_execution_events)
@@ -2441,9 +3301,13 @@ def run_trading_cycle(reason: str = "manual", mode_override: str | None = None, 
             if account_key == "live":
                 live_config = live_config or read_live_trading_config(instance_id)
                 exchange_id = str(live_config.get("exchange") or "").strip().lower()
-                live_status_payload = live_status_payload or live_execution_status(live_config, settings)
+                live_status_payload = live_status_payload or live_execution_status(
+                    live_config, settings
+                )
                 if not live_status_payload["canExecute"]:
-                    warnings.append(f"Skipped live entry {entry['symbol']}: real execution is not enabled.")
+                    warnings.append(
+                        f"Skipped live entry {entry['symbol']}: real execution is not enabled."
+                    )
                     continue
                 notional_usd = cap_live_notional_by_margin(
                     notional_usd,
@@ -2451,7 +3315,9 @@ def run_trading_cycle(reason: str = "manual", mode_override: str | None = None, 
                     live_config=live_config,
                 )
                 if notional_usd < 20:
-                    warnings.append(f"Skipped live entry {entry['symbol']}: available margin is too small after leverage cap.")
+                    warnings.append(
+                        f"Skipped live entry {entry['symbol']}: available margin is too small after leverage cap."
+                    )
                     continue
                 try:
                     apply_symbol_settings(live_config, entry["symbol"])
@@ -2469,7 +3335,9 @@ def run_trading_cycle(reason: str = "manual", mode_override: str | None = None, 
                         },
                     )
                 except Exception as error:
-                    warnings.append(f"Live symbol settings update skipped for {entry['symbol']}: {error}")
+                    warnings.append(
+                        f"Live symbol settings update skipped for {entry['symbol']}: {error}"
+                    )
                     append_execution_event(
                         execution_events,
                         decision_id=decision_id,
@@ -2485,9 +3353,19 @@ def run_trading_cycle(reason: str = "manual", mode_override: str | None = None, 
                         success=False,
                         error=error,
                     )
-                quantity = normalize_quantity(live_config, entry["symbol"], notional_usd=notional_usd, reference_price=entry_price)
+                quantity = normalize_quantity(
+                    live_config,
+                    entry["symbol"],
+                    notional_usd=notional_usd,
+                    reference_price=entry_price,
+                )
                 order_side = "BUY" if side == "long" else "SELL"
-                order_result = place_market_order(live_config, symbol=entry["symbol"], side=order_side, quantity=quantity)
+                order_result = place_market_order(
+                    live_config,
+                    symbol=entry["symbol"],
+                    side=order_side,
+                    quantity=quantity,
+                )
                 append_execution_event(
                     execution_events,
                     decision_id=decision_id,
@@ -2505,7 +3383,9 @@ def run_trading_cycle(reason: str = "manual", mode_override: str | None = None, 
                     },
                     exchange_result=order_result,
                 )
-                live_entry_price = _execution_price_from_order_result(order_result, entry_price)
+                live_entry_price = _execution_price_from_order_result(
+                    order_result, entry_price
+                )
                 (
                     stop_loss,
                     take_profit,
@@ -2525,7 +3405,13 @@ def run_trading_cycle(reason: str = "manual", mode_override: str | None = None, 
                     try:
                         cancel_all_open_orders(live_config, entry["symbol"])
                         close_side = "SELL" if side == "long" else "BUY"
-                        guard_result = place_market_order(live_config, symbol=entry["symbol"], side=close_side, quantity=quantity, reduce_only=True)
+                        guard_result = place_market_order(
+                            live_config,
+                            symbol=entry["symbol"],
+                            side=close_side,
+                            quantity=quantity,
+                            reduce_only=True,
+                        )
                         append_execution_event(
                             execution_events,
                             decision_id=decision_id,
@@ -2534,14 +3420,20 @@ def run_trading_cycle(reason: str = "manual", mode_override: str | None = None, 
                             symbol=entry["symbol"],
                             side=side,
                             exchange=exchange_id,
-                            requested={"orderSide": close_side, "quantity": quantity, "reduceOnly": True},
+                            requested={
+                                "orderSide": close_side,
+                                "quantity": quantity,
+                                "reduceOnly": True,
+                            },
                             exchange_result=guard_result,
                         )
                         warnings.append(
                             f"Live entry guard closed {entry['symbol']}: fill price invalidated the requested protection."
                         )
                     except Exception as guard_error:
-                        warnings.append(f"Live entry guard failed for {entry['symbol']}: {guard_error}")
+                        warnings.append(
+                            f"Live entry guard failed for {entry['symbol']}: {guard_error}"
+                        )
                         append_execution_event(
                             execution_events,
                             decision_id=decision_id,
@@ -2614,17 +3506,25 @@ def run_trading_cycle(reason: str = "manual", mode_override: str | None = None, 
             )
             account_after_management = summarize_account(book, settings)
     if account_key == "live":
-        book, live_warnings, live_status_payload, live_config = sync_live_book(book, settings, instance_id)
+        book, live_warnings, live_status_payload, live_config = sync_live_book(
+            book, settings, instance_id
+        )
         warnings.extend(live_warnings)
         state["live"] = book
     else:
         state["paper"] = book
     account_after = summarize_account(book, settings)
-    if account_after["equityUsd"] > (num(book.get("highWatermarkEquity")) or book["initialCapitalUsd"]):
+    if account_after["equityUsd"] > (
+        num(book.get("highWatermarkEquity")) or book["initialCapitalUsd"]
+    ):
         book["highWatermarkEquity"] = account_after["equityUsd"]
     book["lastDecisionAt"] = now_iso()
     warnings = dedupe_messages(warnings)
-    execution_events = [normalize_execution_event(item) for item in execution_events if isinstance(item, dict)]
+    execution_events = [
+        normalize_execution_event(item)
+        for item in execution_events
+        if isinstance(item, dict)
+    ]
     if account_key == "live" and execution_events:
         book.setdefault("executionEvents", []).extend(execution_events)
     output_payload = {
@@ -2645,13 +3545,18 @@ def run_trading_cycle(reason: str = "manual", mode_override: str | None = None, 
             "runnerReason": reason,
             "mode": settings["mode"],
             "prompt": prompt,
-            "promptSummary": one_line(parsed_model.get("summary") or f"Managed {len(account_before['openPositions'])} positions and reviewed {len(candidate_snapshots)} candidates."),
+            "promptSummary": one_line(
+                parsed_model.get("summary")
+                or f"Managed {len(account_before['openPositions'])} positions and reviewed {len(candidate_snapshots)} candidates."
+            ),
             "output": output_payload,
             "rawModelResponse": model_result or {},
             "actions": management_actions + breaker_actions + entry_actions,
             "executionEvents": execution_events,
             "warnings": warnings,
-            "candidateUniverse": [serialize_candidate_for_history(item) for item in candidate_snapshots],
+            "candidateUniverse": [
+                serialize_candidate_for_history(item) for item in candidate_snapshots
+            ],
             "accountBefore": account_before,
             "accountAfter": account_after,
         }
@@ -2677,7 +3582,11 @@ def run_trading_cycle(reason: str = "manual", mode_override: str | None = None, 
     }
 
 
-def run_trading_cycle_batch(reason: str = "manual", modes: list[str] | None = None, instance_id: str | None = None) -> dict[str, Any]:
+def run_trading_cycle_batch(
+    reason: str = "manual",
+    modes: list[str] | None = None,
+    instance_id: str | None = None,
+) -> dict[str, Any]:
     settings = read_trading_settings(instance_id)
     default_modes = modes or [clean_mode(settings["mode"])]
     requested_modes = [clean_mode(item) for item in default_modes]
@@ -2687,7 +3596,9 @@ def run_trading_cycle_batch(reason: str = "manual", modes: list[str] | None = No
             unique_modes.append(mode)
     results = []
     for mode in unique_modes:
-        result = run_trading_cycle(reason=reason, mode_override=mode, instance_id=instance_id)
+        result = run_trading_cycle(
+            reason=reason, mode_override=mode, instance_id=instance_id
+        )
         results.append(
             {
                 "ok": True,
@@ -2705,17 +3616,30 @@ def run_trading_cycle_batch(reason: str = "manual", modes: list[str] | None = No
     }
 
 
-def preview_trading_prompt_decision(mode_override: str | None = None, prompt_override: dict[str, Any] | None = None, instance_id: str | None = None) -> dict[str, Any]:
+def preview_trading_prompt_decision(
+    mode_override: str | None = None,
+    prompt_override: dict[str, Any] | None = None,
+    instance_id: str | None = None,
+) -> dict[str, Any]:
     settings = read_trading_settings(instance_id)
     settings["mode"] = clean_mode(mode_override or settings["mode"])
     universe = read_fixed_universe(instance_id)
     account_key = account_key_for_mode(settings["mode"])
-    cycle_exchange_id = str(settings.get("activeExchange") or "binance").strip().lower() or "binance"
+    cycle_exchange_id = (
+        str(settings.get("activeExchange") or "binance").strip().lower() or "binance"
+    )
     if account_key == "live":
         live_config = read_live_trading_config(instance_id)
-        cycle_exchange_id = str(live_config.get("exchange") or cycle_exchange_id).strip().lower() or cycle_exchange_id
+        cycle_exchange_id = (
+            str(live_config.get("exchange") or cycle_exchange_id).strip().lower()
+            or cycle_exchange_id
+        )
     scan = read_latest_scan(cycle_exchange_id, instance_id)
-    if universe.get("dynamicSource", {}).get("enabled") or not scan["opportunities"] or str(scan.get("exchange") or "").strip().lower() != cycle_exchange_id:
+    if (
+        universe.get("dynamicSource", {}).get("enabled")
+        or not scan["opportunities"]
+        or str(scan.get("exchange") or "").strip().lower() != cycle_exchange_id
+    ):
         scan = refresh_candidate_pool(cycle_exchange_id, instance_id)
     state = read_trading_state(settings, instance_id)
     book = deepcopy(state[account_key])
@@ -2724,7 +3648,11 @@ def preview_trading_prompt_decision(mode_override: str | None = None, prompt_ove
         book, live_warnings, _, _ = sync_live_book(book, settings, instance_id)
         warnings.extend(live_warnings)
     prompt_settings = prompt_override or read_prompt_settings(instance_id)
-    prompt_kline_feeds = prompt_settings.get("klineFeeds") if isinstance(prompt_settings.get("klineFeeds"), dict) else {}
+    prompt_kline_feeds = (
+        prompt_settings.get("klineFeeds")
+        if isinstance(prompt_settings.get("klineFeeds"), dict)
+        else {}
+    )
     raw_candidates = candidate_universe_from_scan(scan)
     symbols = []
     for item in raw_candidates:
@@ -2734,26 +3662,71 @@ def preview_trading_prompt_decision(mode_override: str | None = None, prompt_ove
     for position in book.get("openPositions", []):
         if position["symbol"] not in symbols:
             symbols.append(position["symbol"])
-    live_by_symbol, live_context_warnings = _fetch_live_contexts_for_exchange(symbols, prompt_kline_feeds, cycle_exchange_id)
+    live_by_symbol, live_context_warnings = _fetch_live_contexts_for_exchange(
+        symbols, prompt_kline_feeds, cycle_exchange_id
+    )
     warnings.extend(live_context_warnings)
     mark_to_market(book, live_by_symbol)
     gateway = get_active_exchange_gateway(cycle_exchange_id)
-    market_backdrop = fetch_market_backdrop(prompt_kline_feeds, cycle_exchange_id) if gateway.default_backdrop_symbol in symbols else {}
+    market_backdrop = (
+        fetch_market_backdrop(prompt_kline_feeds, cycle_exchange_id)
+        if gateway.default_backdrop_symbol in symbols
+        else {}
+    )
     candidate_snapshots = []
     for opportunity in raw_candidates:
         symbol = str(opportunity.get("symbol") or "").upper()
         live = live_by_symbol.get(symbol)
         if not live:
             continue
-        candidate_snapshots.append(build_candidate_snapshot(opportunity, live, settings, cycle_exchange_id))
+        candidate_snapshots.append(
+            build_candidate_snapshot(opportunity, live, settings, cycle_exchange_id)
+        )
     candidates_by_symbol = {item["symbol"]: item for item in candidate_snapshots}
     account_summary = summarize_account(book, settings)
     provider = read_llm_provider(instance_id)
+    open_orders_normalized = [
+        normalize_order(item) for item in book.get("openOrders", [])
+    ]
     historical_lessons = historical_lessons_for_prompt(
         instance_id=instance_id,
         settings=settings,
         candidates=candidate_snapshots,
     )
+    network_settings = read_network_settings(instance_id)
+    # Step 1: Position management
+    pm_prompt = build_position_management_prompt(
+        settings=settings,
+        prompt_settings=prompt_settings,
+        provider=provider,
+        account_summary=account_summary,
+        open_positions=account_summary["openPositions"],
+        open_orders=open_orders_normalized,
+        historical_lessons=historical_lessons,
+    )
+    pm_result = generate_trading_decision(pm_prompt, provider, network_settings)
+    parsed_model = normalize_model_decision(
+        pm_result["parsed"],
+        open_positions=account_summary["openPositions"],
+        candidates_by_symbol=candidates_by_symbol,
+    )
+    # Step 2: Per-candidate analysis in parallel
+    parallel_entries, parallel_warnings, candidate_provider, per_candidate_details = (
+        _analyze_candidates_in_parallel(
+            candidate_snapshots,
+            settings=settings,
+            prompt_settings=prompt_settings,
+            provider=provider,
+            market_backdrop=market_backdrop,
+            account_summary=account_summary,
+            open_positions=account_summary["openPositions"],
+            historical_lessons=historical_lessons,
+            network_settings=network_settings,
+        )
+    )
+    warnings.extend(parallel_warnings)
+    parsed_model["entry_actions"] = parallel_entries
+    # Full prompt for preview/debugging
     prompt = build_prompt(
         settings=settings,
         prompt_settings=prompt_settings,
@@ -2761,16 +3734,13 @@ def preview_trading_prompt_decision(mode_override: str | None = None, prompt_ove
         market_backdrop=market_backdrop,
         account_summary=account_summary,
         open_positions=account_summary["openPositions"],
-        open_orders=[normalize_order(item) for item in book.get("openOrders", [])],
+        open_orders=open_orders_normalized,
         candidates=candidate_snapshots,
         historical_lessons=historical_lessons,
     )
-    model_result = generate_trading_decision(prompt, provider, read_network_settings(instance_id))
-    parsed_model = normalize_model_decision(
-        model_result["parsed"],
-        open_positions=account_summary["openPositions"],
-        candidates_by_symbol=candidates_by_symbol,
-    )
+    model_result = pm_result
+    if candidate_provider:
+        model_result["provider"] = candidate_provider
     warnings = dedupe_messages(warnings)
     result = {
         "mode": settings["mode"],
@@ -2783,20 +3753,33 @@ def preview_trading_prompt_decision(mode_override: str | None = None, prompt_ove
         "parsed": parsed_model,
         "provider": model_result["provider"],
         "instanceId": instance_id,
+        "positionMgmtRawText": pm_result.get("rawText", ""),
+        "perCandidate": per_candidate_details,
     }
     if historical_lessons:
         result["historicalLessons"] = historical_lessons
     return result
+
+
 def _parse_iso_timestamp(value: Any) -> float | None:
     if not value:
         return None
     try:
-        return __import__("datetime").datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()
+        return (
+            __import__("datetime")
+            .datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            .timestamp()
+        )
     except Exception:
         return None
 
 
-def archived_decision_timeline(mode: str, session_started_at: str | None, limit: int = 1000, instance_id: str | None = None) -> list[dict[str, Any]]:
+def archived_decision_timeline(
+    mode: str,
+    session_started_at: str | None,
+    limit: int = 1000,
+    instance_id: str | None = None,
+) -> list[dict[str, Any]]:
     decisions_dir = _decisions_dir(instance_id)
     if not decisions_dir.exists():
         return []
@@ -2821,14 +3804,20 @@ def archived_decision_timeline(mode: str, session_started_at: str | None, limit:
                 continue
             finished_at = payload.get("finishedAt") or payload.get("startedAt")
             finished_ts = _parse_iso_timestamp(finished_at)
-            if started_ts is not None and finished_ts is not None and finished_ts < started_ts:
+            if (
+                started_ts is not None
+                and finished_ts is not None
+                and finished_ts < started_ts
+            ):
                 continue
             rows.append(
                 {
                     "id": str(payload.get("id") or path.stem),
                     "startedAt": payload.get("startedAt"),
                     "finishedAt": payload.get("finishedAt"),
-                    "actions": payload.get("actions") if isinstance(payload.get("actions"), list) else [],
+                    "actions": payload.get("actions")
+                    if isinstance(payload.get("actions"), list)
+                    else [],
                     "equityUsd": num(payload.get("accountAfter", {}).get("equityUsd")),
                 }
             )
@@ -2841,9 +3830,13 @@ def archived_decision_timeline(mode: str, session_started_at: str | None, limit:
     return rows[-limit:]
 
 
-def summarize_book_history(book: dict[str, Any], mode: str, instance_id: str | None = None) -> dict[str, Any]:
+def summarize_book_history(
+    book: dict[str, Any], mode: str, instance_id: str | None = None
+) -> dict[str, Any]:
     recent_decisions = list(book.get("decisions", []))[-8:]
-    archived_timeline = archived_decision_timeline(mode, book.get("sessionStartedAt"), instance_id=instance_id)
+    archived_timeline = archived_decision_timeline(
+        mode, book.get("sessionStartedAt"), instance_id=instance_id
+    )
     decision_timeline = archived_timeline or [
         {
             "id": item["id"],
@@ -2879,10 +3872,16 @@ def compact_latest_decision(decision: dict[str, Any] | None) -> dict[str, Any] |
     }
 
 
-def summarize_trading_state(instance_id: str | None = None, *, include_live_status: bool = True) -> dict[str, Any]:
+def summarize_trading_state(
+    instance_id: str | None = None, *, include_live_status: bool = True
+) -> dict[str, Any]:
     settings = read_trading_settings(instance_id)
     state = read_trading_state(settings, instance_id)
-    live_status_payload = live_execution_status(read_live_trading_config(instance_id), settings) if include_live_status else None
+    live_status_payload = (
+        live_execution_status(read_live_trading_config(instance_id), settings)
+        if include_live_status
+        else None
+    )
     scan = read_latest_scan(settings.get("activeExchange"), instance_id)
     exchange_cooldown = cooldown_status(settings.get("activeExchange") or "binance")
     active_mode = settings["mode"]
@@ -2905,9 +3904,15 @@ def summarize_trading_state(instance_id: str | None = None, *, include_live_stat
         "paperAccount": paper_account,
         "liveAccount": live_account,
         "adaptive": state.get("adaptive"),
-        "latestDecision": compact_latest_decision(safe_last(active_book.get("decisions", []))),
-        "latestPaperDecision": compact_latest_decision(safe_last(state["paper"].get("decisions", []))),
-        "latestLiveDecision": compact_latest_decision(safe_last(state["live"].get("decisions", []))),
+        "latestDecision": compact_latest_decision(
+            safe_last(active_book.get("decisions", []))
+        ),
+        "latestPaperDecision": compact_latest_decision(
+            safe_last(state["paper"].get("decisions", []))
+        ),
+        "latestLiveDecision": compact_latest_decision(
+            safe_last(state["live"].get("decisions", []))
+        ),
         "paperBook": state["paper"],
         "liveBook": state["live"],
         "activeBook": active_book,
@@ -2920,7 +3925,11 @@ def summarize_trading_state(instance_id: str | None = None, *, include_live_stat
     }
 
 
-def flatten_active_account(reason: str = "manual_flatten", mode_override: str | None = None, instance_id: str | None = None) -> dict[str, Any]:
+def flatten_active_account(
+    reason: str = "manual_flatten",
+    mode_override: str | None = None,
+    instance_id: str | None = None,
+) -> dict[str, Any]:
     settings = read_trading_settings(instance_id)
     target_mode = clean_mode(mode_override or settings["mode"])
     state = read_trading_state(settings, instance_id)
@@ -2931,7 +3940,9 @@ def flatten_active_account(reason: str = "manual_flatten", mode_override: str | 
     warnings: list[str] = []
     execution_events: list[dict[str, Any]] = []
     if account_key == "live":
-        book, live_warnings, live_status_payload, live_config = sync_live_book(book, settings, instance_id)
+        book, live_warnings, live_status_payload, live_config = sync_live_book(
+            book, settings, instance_id
+        )
         warnings.extend(live_warnings)
         if not live_status_payload["canExecute"]:
             raise RuntimeError("Live flatten requires real execution to be enabled.")
@@ -2950,7 +3961,13 @@ def flatten_active_account(reason: str = "manual_flatten", mode_override: str | 
                 exchange_result=cancel_result,
             )
             side = "SELL" if position["side"] == "long" else "BUY"
-            order_result = place_market_order(live_config, symbol=position["symbol"], side=side, quantity=position["quantity"], reduce_only=True)
+            order_result = place_market_order(
+                live_config,
+                symbol=position["symbol"],
+                side=side,
+                quantity=position["quantity"],
+                reduce_only=True,
+            )
             append_execution_event(
                 execution_events,
                 decision_id=decision_id,
@@ -2959,16 +3976,36 @@ def flatten_active_account(reason: str = "manual_flatten", mode_override: str | 
                 symbol=position["symbol"],
                 side=position["side"],
                 exchange=exchange_id,
-                requested={"orderSide": side, "quantity": position["quantity"], "reduceOnly": True},
+                requested={
+                    "orderSide": side,
+                    "quantity": position["quantity"],
+                    "reduceOnly": True,
+                },
                 exchange_result=order_result,
             )
-            book, action = close_position(book, position, num(position.get("lastMarkPrice")) or num(position.get("entryPrice")) or 0, decision_id, reason)
+            book, action = close_position(
+                book,
+                position,
+                num(position.get("lastMarkPrice"))
+                or num(position.get("entryPrice"))
+                or 0,
+                decision_id,
+                reason,
+            )
             actions.append(action)
         book, live_warnings, _, _ = sync_live_book(book, settings, instance_id)
         warnings.extend(live_warnings)
     else:
         for position in list(book.get("openPositions", [])):
-            book, action = close_position(book, position, num(position.get("lastMarkPrice")) or num(position.get("entryPrice")) or 0, decision_id, reason)
+            book, action = close_position(
+                book,
+                position,
+                num(position.get("lastMarkPrice"))
+                or num(position.get("entryPrice"))
+                or 0,
+                decision_id,
+                reason,
+            )
             actions.append(action)
     decision = normalize_decision(
         {
@@ -2997,7 +4034,9 @@ def flatten_active_account(reason: str = "manual_flatten", mode_override: str | 
     return state
 
 
-def reset_paper_account(mode: str = "full", instance_id: str | None = None) -> dict[str, Any]:
+def reset_paper_account(
+    mode: str = "full", instance_id: str | None = None
+) -> dict[str, Any]:
     settings = read_trading_settings(instance_id)
     state = read_trading_state(settings, instance_id)
     if str(mode) == "equity_only":
@@ -3025,10 +4064,14 @@ def reset_paper_account(mode: str = "full", instance_id: str | None = None) -> d
     return write_trading_state(state, instance_id)
 
 
-def reset_trading_account(mode: str = "paper", instance_id: str | None = None) -> dict[str, Any]:
+def reset_trading_account(
+    mode: str = "paper", instance_id: str | None = None
+) -> dict[str, Any]:
     reset_mode = str(mode or "paper").strip().lower()
     if reset_mode in {"paper", "full", "equity_only"}:
-        return reset_paper_account(reset_mode if reset_mode == "equity_only" else "full", instance_id)
+        return reset_paper_account(
+            reset_mode if reset_mode == "equity_only" else "full", instance_id
+        )
 
     if reset_mode != "live":
         raise ValueError(f"Unsupported reset mode: {mode}")
@@ -3036,7 +4079,9 @@ def reset_trading_account(mode: str = "paper", instance_id: str | None = None) -
     settings = read_trading_settings(instance_id)
     state = read_trading_state(settings, instance_id)
     book = state["live"]
-    book, warnings, live_status_payload, live_config = sync_live_book(book, settings, instance_id)
+    book, warnings, live_status_payload, live_config = sync_live_book(
+        book, settings, instance_id
+    )
     state["live"] = book
     if not live_status_payload["canSync"]:
         state["live"] = empty_trading_account(settings["initialCapitalUsd"], "exchange")
@@ -3050,7 +4095,9 @@ def reset_trading_account(mode: str = "paper", instance_id: str | None = None) -
         return write_trading_state(state, instance_id)
     if book.get("openPositions"):
         if not live_status_payload["canExecute"]:
-            raise RuntimeError("实盘重置发现当前仍有持仓。请先启用实盘并关闭模拟下单，或先手动全部平仓。")
+            raise RuntimeError(
+                "实盘重置发现当前仍有持仓。请先启用实盘并关闭模拟下单，或先手动全部平仓。"
+            )
         for position in list(book.get("openPositions", [])):
             cancel_all_open_orders(live_config, position["symbol"])
             side = "SELL" if position["side"] == "long" else "BUY"
@@ -3061,7 +4108,9 @@ def reset_trading_account(mode: str = "paper", instance_id: str | None = None) -
                 quantity=position["quantity"],
                 reduce_only=True,
             )
-    fresh_book = empty_trading_account(num(book.get("exchangeEquityUsd")) or settings["initialCapitalUsd"], "exchange")
+    fresh_book = empty_trading_account(
+        num(book.get("exchangeEquityUsd")) or settings["initialCapitalUsd"], "exchange"
+    )
     fresh_book, sync_warnings, _, _ = sync_live_book(fresh_book, settings, instance_id)
     warnings.extend(sync_warnings)
     state["live"] = fresh_book
@@ -3070,6 +4119,7 @@ def reset_trading_account(mode: str = "paper", instance_id: str | None = None) -
         "notes": [
             "Live account was reset in the Python build.",
             "Live decisions, local estimated realized PnL, drawdown baseline, and synced positions were cleared.",
-        ] + ([f"Reset warnings: {'; '.join(warnings[:3])}"] if warnings else []),
+        ]
+        + ([f"Reset warnings: {'; '.join(warnings[:3])}"] if warnings else []),
     }
     return write_trading_state(state, instance_id)
